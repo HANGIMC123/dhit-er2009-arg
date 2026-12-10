@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MED-WS-ER04 — 东海市第一人民医院急诊临床工作站 (Windows XP)</title>
+  <link rel="stylesheet" href="styles.css?v=7" />
+</head>
+<body class="act-1">
+
+  <!-- 1. 3.2s黑底合规《游玩须知与虚构声明》 -->
+  <div id="disclaimer-overlay" class="disclaimer-overlay" role="dialog" aria-modal="true">
+    <div class="disclaimer-box">
+      <div class="disclaimer-title">游玩须知与虚构声明</div>
+      <div class="disclaimer-divider"></div>
+      <p>本互动推理网页作品中出现之「东海市」「东海市第一人民医院」「东海理工学院」、医疗病历、影像扫描件、人物姓名、工号、公文编号及异常档案，均系纯原创艺术创作与虚构世界观设定，与现实世界中任何医疗机构、单位、个人及真实病例无任何关联；<strong>如有雷同，纯属巧合</strong>。</p>
+      <p class="disclaimer-sub">作品内涉及之医学术语、临床症状、检验指标、影像描述与抢救医嘱均为架空悬疑推理艺术化呈现，<strong>可能存在专业表述误差、错漏或与现实临床指南不完全一致之处</strong>，绝不构成任何现实医疗诊断依据或临床用药建议，切勿参照模仿。</p>
+      <p class="disclaimer-sub">本作含悬疑氛围、听诊器50Hz声谱、座机拨号及夜班环境音效，全作永久零突脸跳脸、音量耳机安全；建议佩戴耳机并开启声音体验（可随时点击右下角静音）。如游玩过程中感到任何不适，请立即关闭页面。</p>
+      <div class="disclaimer-progress"><div id="disclaimer-bar" class="disclaimer-bar"></div></div>
+      <div class="disclaimer-consent">点击下方按钮即视为您已充分阅读、知悉并同意以上全部声明与游玩条款</div>
+      <button id="disclaimer-enter-btn" class="disclaimer-btn hidden" type="button">我已了解并开始游玩</button>
+    </div>
+  </div>
+
+  <!-- 2. 4.1℃寒雾结霜氛围层 -->
+  <div id="frost-vignette" class="frost-vignette" aria-hidden="true"></div>
+
+  <!-- 3. Windows XP Professional 经典医院终端登录界面 -->
+  <div id="lock-screen" class="lock-screen">
+    <div class="xp-login-top">
+      <div class="xp-login-brand">
+        <span class="xp-flag">❖</span>
+        <span>Microsoft Windows <b>XP</b> Professional</span>
+      </div>
+      <div class="xp-login-host">MED-WS-ER04 · 东海市第一人民医院 急诊临床内网终端</div>
+    </div>
+
+    <div class="xp-login-mid">
+      <div class="xp-login-left">
+        <div class="xp-hosp-seal">✚</div>
+        <div class="xp-hosp-name">东海市第一人民医院</div>
+        <div class="xp-hosp-sub">急诊科临床信息工作站 · HIS / PACS / OA / RTX</div>
+        <div class="xp-hosp-date" id="lock-clock-date">2009年12月3日 星期四 · 02:14</div>
+        <div class="xp-hosp-tip">请以当班医师个人工号登录临床终端（严禁共用账号）</div>
+      </div>
+
+      <div class="xp-login-divider"></div>
+
+      <div class="xp-login-right">
+        <div class="xp-user-card">
+          <div class="xp-user-ava">陈</div>
+          <div class="xp-user-meta">
+            <div class="xp-user-name">陈明（急诊内科 主治医师）</div>
+            <div class="xp-user-sub">值班岗位：大夜班（02:00 — 08:00）</div>
+            <form id="lock-form" class="xp-login-form" autocomplete="off">
+              <input id="lock-pwd-input" class="xp-pwd-input" type="password" placeholder="请输入医师工号密码" maxlength="20" />
+              <button class="xp-go-btn" type="submit" title="登录系统">→</button>
+            </form>
+            <div id="lock-msg" class="xp-lock-msg"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 贴在CRT显示器右下边框上的夜班便利贴 -->
+    <div class="sticky-note-bezel" title="贴在急诊诊室CRT显示器边框上的便利贴">
+      <div class="sticky-tape"></div>
+      <div class="sticky-title">值班备忘条</div>
+      <div class="sticky-line">• 陈明工号密码：<b>090312</b></div>
+      <div class="sticky-line">• 前班赵宁交接本放桌上了</div>
+      <div class="sticky-line">• 寒潮预警，留神304室与急诊危急值</div>
+    </div>
+
+    <div class="xp-login-bottom">
+      <span>内网状态：已连接（10.7.12.40 / VLAN-ER）</span>
+      <span>医院信息中心维护提示：切勿在终端上运行非授权程序</span>
+    </div>
+  </div>
+
+  <!-- 4. Windows XP 临床桌面主环境 -->
+  <div id="os-desktop" class="os-desktop hidden">
+    <div class="desktop-watermark">
+      <div>东海市第一人民医院 · 临床工作站 MED-WS-ER04</div>
+      <div class="wm-sub">2009-12-03 大夜班 · 值班医师：陈明（090312）</div>
+    </div>
+
+    <!-- 桌面图标网格 -->
+    <div id="desktop-icons" class="desktop-icons" aria-label="桌面图标"></div>
+
+    <!-- 第四幕物理世界值班室门控警示栏（03:20危机激活后自动浮现） -->
+    <div id="door-crisis-bar" class="door-crisis-bar hidden">
+      <div class="dcb-info">
+        <span class="dcb-dot"></span>
+        <div>
+          <div class="dcb-title" id="dcb-title">值班室防盗门：已反锁（门外有敲门声与冷风渗入）</div>
+          <div class="dcb-sub" id="dcb-sub">东翼走廊照明已断电 · 核验真伪前请谨慎决定是否开门</div>
+        </div>
+      </div>
+      <div class="dcb-actions">
+        <button id="btn-open-door" class="xp-btn danger" type="button">打开值班室门</button>
+        <button id="btn-hold-door" class="xp-btn primary" type="button">维持反锁 · 拒绝开门</button>
+      </div>
+    </div>
+
+    <!-- 多窗口应用层 -->
+    <div id="window-layer" class="window-layer"></div>
+
+    <!-- 右下角WinXP经典气泡通知栈 -->
+    <div id="toast-stack" class="toast-stack"></div>
+
+    <!-- WinXP 经典蓝绿开始菜单 -->
+    <div id="start-menu" class="start-menu hidden">
+      <div class="start-top">
+        <div class="start-ava">陈</div>
+        <div>
+          <div class="start-user-name">陈明 · 急诊内科</div>
+          <div class="start-user-sub">MED-WS-ER04（工号 090312）</div>
+        </div>
+      </div>
+      <div class="start-body">
+        <div class="start-col-left" id="start-app-list"></div>
+        <div class="start-col-right">
+          <div class="start-sec-lbl">档案与夜班进度</div>
+          <button id="start-btn-endings" class="start-sys-btn" type="button">
+            <span>🗂 结局收集归档</span>
+            <span id="start-ending-badge" class="start-badge">0/7</span>
+          </button>
+          <button id="start-btn-snap" class="start-sys-btn" type="button" disabled>
+            <span>↺ 回溯03:15危机前快照</span>
+            <span id="start-snap-badge" class="start-badge muted">未生成</span>
+          </button>
+          <button id="start-btn-advance" class="start-sys-btn" type="button">
+            <span>⏭ 推进至下一值班时段</span>
+            <span id="start-act-badge" class="start-badge">第一幕</span>
+          </button>
+          <button id="start-btn-lock" class="start-sys-btn" type="button">
+            <span>🔒 锁定临床终端</span>
+            <span class="start-badge muted">Win+L</span>
+          </button>
+          <button id="start-btn-reset" class="start-sys-btn danger" type="button">
+            <span>⚠️ 清空本地进度重开</span>
+            <span class="start-badge danger">重置</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- WinXP 经典蓝绿底部任务栏 -->
+    <footer class="taskbar" aria-label="Windows XP 任务栏">
+      <button id="btn-start" class="xp-start-btn" type="button" title="开始菜单（程序、快照回溯与结局归档）">
+        <span class="xp-start-logo">❖</span>
+        <span>开始</span>
+      </button>
+      <div id="tb-windows" class="tb-windows"></div>
+      <div class="tb-tray">
+        <button id="tray-advance" class="tray-pill-btn" type="button" title="完成当前阶段核查后可手动推进值班时间">⏭ 推进时段</button>
+        <div id="tray-temp" class="tray-item" title="老急诊楼东翼走廊环境温度">🌡 16.4℃</div>
+        <button id="tray-audio" class="tray-icon-btn" type="button" title="声音开关">🔊</button>
+        <div class="tray-clock" id="tb-clock" title="2009年12月3日 医院内网授时">
+          <span id="tray-time">02:14</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 5. 结局收集弹窗 -->
+  <div id="archive-modal" class="modal-backdrop hidden">
+    <div class="xp-modal-card">
+      <div class="xp-titlebar">
+        <span>🗂 《急诊夜班2009》多结局收集归档（<span id="modal-end-cnt">0</span> / 7）</span>
+        <button id="archive-modal-close" class="xp-close-x" type="button">×</button>
+      </div>
+      <div class="xp-modal-body">
+        <div id="endings-list" class="endings-list"></div>
+        <div class="modal-footnote">
+          提示：本作包含 3 个坏结局（BE1–BE3）、1 个普通结局（NE）、1 个好结局（GE）、1 个含镇魔司蓝徽授编与档案站联动口令的真结局（TE），以及 1 个隐藏结局（EX）。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 通用WinXP交互弹窗（密码解压 / 确认操作） -->
+  <div id="os-dialog" class="modal-backdrop hidden">
+    <div class="xp-modal-card xp-dialog-card" id="os-dialog-card"></div>
+  </div>
+
+  <!-- 6.5 医学影像与扫描单全屏高清阅览灯箱 -->
+  <div id="img-lightbox" class="lightbox-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-stage">
+      <div class="lightbox-bar">
+        <span id="lb-title" style="font-weight:bold;">医学影像原件</span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button id="lb-zoom-out" class="xp-btn" type="button" title="缩小">➖</button>
+          <span id="lb-zoom-pct" style="font-family:var(--font-mono);font-size:12px;min-width:44px;text-align:center;">100%</span>
+          <button id="lb-zoom-in" class="xp-btn" type="button" title="放大">➕</button>
+          <button id="lb-zoom-reset" class="xp-btn" type="button" title="复位视图">↺ 复位</button>
+          <button id="lb-close" class="xp-close-x" type="button" title="关闭 (ESC)">×</button>
+        </div>
+      </div>
+      <div class="lightbox-view" id="lb-view">
+        <img id="lb-img" class="lightbox-img" src="" alt="病历原件" draggable="false" />
+      </div>
+      <div class="lightbox-caption">
+        <div id="lb-caption"></div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:3px;">操作提示：滚轮或顶部 ➕/➖ 可放大至 400%，放大后鼠标按住图片拖动查看局部细节，双击可快速缩放。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. 全屏结局演出幕布 -->
+  <div id="ending-overlay" class="ending-overlay hidden"></div>
+
+  <script src="audio.js?v=7"></script>
+  <script src="data_emr.js?v=7"></script>
+  <script src="data_hospital.js?v=7"></script>
+  <script src="data_extras.js?v=7"></script>
+  <script src="app.js?v=7"></script>
+</body>
+</html>
