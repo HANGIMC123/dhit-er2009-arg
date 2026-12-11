@@ -88,11 +88,18 @@
   const uiScroll = { hisList: 0, hisDetail: 0, hisPid: "", oaList: 0, chmToc: 0, rtxList: 0, bbsList: 0 };
   let endingRevealTimers = [];
 
+  const IMG_VER = "?v=8";
+  function imgUrl(src) {
+    if (!src) return "";
+    return src.includes("?") ? src : (src + IMG_VER);
+  }
+
   function getPacsImage(src) {
     if (!pacsImgCache[src]) {
       const im = new Image();
+      im.decoding = "async";
       im.onload = () => { if ($("pacs-canvas")) drawPacsCanvas(); };
-      im.src = src;
+      im.src = imgUrl(src);
       pacsImgCache[src] = im;
     }
     return pacsImgCache[src];
@@ -131,7 +138,19 @@
     lbState.x = 0;
     lbState.y = 0;
     lbState.dragging = false;
-    img.src = src;
+    const url = imgUrl(src);
+    if (img.getAttribute("data-loaded-src") !== url) {
+      img.style.opacity = "0.25";
+      img.onload = () => { img.setAttribute("data-loaded-src", url); img.style.opacity = "1"; };
+      img.onerror = () => { img.style.opacity = "1"; };
+      img.src = url;
+      if (img.complete && img.naturalWidth > 0) {
+        img.setAttribute("data-loaded-src", url);
+        img.style.opacity = "1";
+      }
+    } else {
+      img.style.opacity = "1";
+    }
     applyLbTransform(false);
     $("lb-title").textContent = title || "病历影像与报告原件";
     $("lb-caption").textContent = caption || "";
@@ -691,7 +710,7 @@
            <div class="emr-attach-grid">
              ${cur.attachments.map((att, idx) => `
                <div class="emr-attach-card" data-att-idx="${idx}" title="点击全屏高清查看原件">
-                 <img class="emr-attach-thumb" src="${esc(att.src)}" alt="${esc(att.title)}" />
+                 <img class="emr-attach-thumb" src="${esc(imgUrl(att.src))}" alt="${esc(att.title)}" loading="lazy" decoding="async" />
                  <div class="emr-attach-info">
                    <div class="emr-attach-title">📎 ${esc(att.title)}</div>
                    <div class="emr-attach-cap">${esc(att.caption)}</div>
@@ -932,13 +951,25 @@
             : (matches.length === 0
                 ? `<div style="padding:24px;text-align:center;color:#991b1b;">未检索到包含「${esc(q)}」的历史病历记录。</div>`
                 : `<div style="padding:8px 14px;font-size:12px;color:#475569;">共检索到 <b>${matches.length}</b> 条匹配病历（按时间顺序排列）：</div>` +
-                  matches.map((r) => `
+                  matches.map((r, mIdx) => `
                     <div class="archive-card">
                       <div class="archive-card-h">
                         <span>${esc(r.id)} ｜ ${esc(r.name)}（${esc(r.sex)}，${esc(r.age)}岁）｜ ${esc(r.diag)}</span>
                         <span style="font-family:var(--font-mono);font-size:11.5px;color:#475569;">${esc(r.date)} · ${esc(r.dept)}</span>
                       </div>
                       <div class="archive-card-b">${esc(r.body)}</div>
+                      ${(r.attachments && r.attachments.length) ? `
+                        <div class="emr-attach-grid" style="margin-top:10px;">
+                          ${r.attachments.map((att, aIdx) => `
+                            <div class="emr-attach-card arch-att-card" data-midx="${mIdx}" data-aidx="${aIdx}" title="点击全屏查看归档扫描原件">
+                              <img class="emr-attach-thumb" src="${esc(imgUrl(att.src))}" alt="${esc(att.title)}" loading="lazy" decoding="async" />
+                              <div class="emr-attach-info">
+                                <div class="emr-attach-title">📎 ${esc(att.title)}</div>
+                                <div class="emr-attach-cap">${esc(att.caption)}</div>
+                                <div class="emr-attach-hint">🔍 点击全屏查看归档扫描原件</div>
+                              </div>
+                            </div>`).join("")}
+                        </div>` : ""}
                     </div>`).join("")
               )
         )}
@@ -955,6 +986,13 @@
     container.querySelector("#his-q-clr").addEventListener("click", () => { S.hisQuery = ""; renderHisArchive(container); });
     const bEx = container.querySelector("#btn-trigger-ex");
     if (bEx) bEx.addEventListener("click", () => triggerEnding("EX"));
+    container.querySelectorAll(".arch-att-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const rec = matches[Number(card.dataset.midx)];
+        const att = rec && rec.attachments && rec.attachments[Number(card.dataset.aidx)];
+        if (att) openLightbox(att.src, `${rec.id} ${rec.name} · ${att.title}`, att.caption);
+      });
+    });
   }
 
   function renderHisLegacy(container) {
@@ -1022,11 +1060,11 @@
                 <div class="emr-attach-grid" style="margin-top:10px;">
                   ${r.attachments.map((att, aIdx) => `
                     <div class="emr-attach-card legacy-att-card" data-ridx="${rIdx}" data-aidx="${aIdx}" title="点击全屏查看1999原片">
-                      <img class="emr-attach-thumb" src="${esc(att.src)}" alt="${esc(att.title)}" />
+                      <img class="emr-attach-thumb" src="${esc(imgUrl(att.src))}" alt="${esc(att.title)}" loading="lazy" decoding="async" />
                       <div class="emr-attach-info">
                         <div class="emr-attach-title">📎 ${esc(att.title)}</div>
                         <div class="emr-attach-cap">${esc(att.caption)}</div>
-                        <div class="emr-attach-hint">🔍 点击全屏查看1999封存胶片原件</div>
+                        <div class="emr-attach-hint">🔍 点击全屏查看1999封存档案原件</div>
                       </div>
                     </div>`).join("")}
                 </div>` : ""}
@@ -1337,7 +1375,7 @@
     if (S.monitorTab === "chart") {
       mb.innerHTML = `
         <div class="chart-canvas-wrap">
-          <img id="real-304-chart" class="real-chart-img" src="assets/img/emr/chart_304_temp.jpg" alt="304-1床周建国住院体温与生命体征三测单扫描原件" title="点击全屏放大查看三测单原件" />
+          <img id="real-304-chart" class="real-chart-img" src="${esc(imgUrl("assets/img/emr/chart_304_temp.jpg"))}" alt="304-1床周建国住院体温与生命体征三测单扫描原件" title="点击全屏放大查看三测单原件" loading="lazy" decoding="async" />
         </div>
         <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div style="font-size:12px;color:#475569;line-height:1.6;flex:1;">
@@ -1686,7 +1724,7 @@
 
     return `
       <div class="qin-banner">
-        <img class="qin-emblem" src="assets/img/logo_zhenmosi_donghai_dark.png" alt="镇魔司东海署常驻蓝徽" />
+        <img class="qin-emblem" src="${esc(imgUrl("assets/img/logo_zhenmosi_donghai_dark.png"))}" alt="镇魔司东海署常驻蓝徽" loading="lazy" decoding="async" />
         <div>
           <div style="font-weight:bold;font-size:13.5px;">镇魔司 · 东海署（0717绝密专班）｜ 医学收容组 · 秦婉清（0717-MED-01）</div>
           <div style="font-size:11.5px;color:#bae6fd;">对外衔接名义：市疾控特殊环境医学科。加密通道已接管304室卷宗，以下8题按临床实证作答（答对≥7题且全链零误治方可授编TE）。</div>
@@ -1905,21 +1943,45 @@
         <div style="font-size:16px;font-weight:bold;color:#5c3a1a;margin-bottom:10px;">
           📒 东海市第一人民医院急诊内科 · 纸质夜班交接本（2009年11—12月）
         </div>
-        ${HOSP.HANDOVER_LOG.map((e) => `
+        ${HOSP.HANDOVER_LOG.map((e, idx) => `
           <div class="nb-entry">
             <div class="nb-head">${esc(e.date)} ｜ 记录人：${esc(e.author)}</div>
             <div class="nb-text">${esc(e.text)}</div>
+            ${e.attachment ? `
+              <div class="emr-attach-grid" style="margin-top:10px;">
+                <div class="emr-attach-card nb-att-card" data-nbidx="${idx}" title="点击全屏查看交接本原页实拍">
+                  <img class="emr-attach-thumb" src="${esc(imgUrl(e.attachment.src))}" alt="${esc(e.attachment.title)}" loading="lazy" decoding="async" />
+                  <div class="emr-attach-info">
+                    <div class="emr-attach-title">📎 ${esc(e.attachment.title)}</div>
+                    <div class="emr-attach-cap">${esc(e.attachment.caption)}</div>
+                    <div class="emr-attach-hint">🔍 点击全屏放大查看手写原页</div>
+                  </div>
+                </div>
+              </div>` : ""}
           </div>`).join("")}
       </div>`;
+    body.querySelectorAll(".nb-att-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const entry = HOSP.HANDOVER_LOG[Number(card.dataset.nbidx)];
+        if (entry && entry.attachment) {
+          openLightbox(entry.attachment.src, entry.attachment.title, entry.attachment.caption);
+        }
+      });
+    });
   }
 
   function renderUsb(body) {
     const U = HOSP.USB_FILES;
     let readerText = "";
+    let readerAtt = null;
     if (S.usbSelected === "public") readerText = U.publicNote.content;
-    else if (S.usbSelected === "l1_a" && S.usbLayer1Unlocked) readerText = U.layer1.files[0].content;
-    else if (S.usbSelected === "l1_b" && S.usbLayer1Unlocked) readerText = U.layer1.files[1].content;
-    else if (S.usbSelected === "l2" && S.usbLayer2Unlocked) readerText = U.layer2.content;
+    else if (S.usbSelected === "l1_a" && S.usbLayer1Unlocked) {
+      readerText = U.layer1.files[0].content;
+      readerAtt = U.layer1.files[0].attachment || null;
+    } else if (S.usbSelected === "l1_b" && S.usbLayer1Unlocked) {
+      readerText = U.layer1.files[1].content;
+      readerAtt = U.layer1.files[1].attachment || null;
+    } else if (S.usbSelected === "l2" && S.usbLayer2Unlocked) readerText = U.layer2.content;
 
     body.innerHTML = `
       <div class="usb-wrap">
@@ -1948,7 +2010,23 @@
             ${S.usbLayer2Unlocked ? `<button class="xp-btn ${S.usbSelected === "l2" ? "primary" : ""}" id="usb-f2" type="button">📑 1999急救失误复盘.enc</button>` : ""}
           </div>` : ""}
         <div class="usb-reader selectable">${esc(readerText || "点击上方文件查看内容，加密压缩包需输入正确口令解压。")}</div>
+        ${readerAtt ? `
+          <div class="emr-attach-grid" style="margin-top:10px;">
+            <div class="emr-attach-card" id="usb-att-card" title="点击全屏查看高清原件">
+              <img class="emr-attach-thumb" src="${esc(imgUrl(readerAtt.src))}" alt="${esc(readerAtt.title)}" loading="lazy" decoding="async" />
+              <div class="emr-attach-info">
+                <div class="emr-attach-title">📎 ${esc(readerAtt.title)}</div>
+                <div class="emr-attach-cap">${esc(readerAtt.caption)}</div>
+                <div class="emr-attach-hint">🔍 点击全屏放大查看扫描/实拍原件</div>
+              </div>
+            </div>
+          </div>` : ""}
       </div>`;
+
+    const usbAttEl = body.querySelector("#usb-att-card");
+    if (usbAttEl && readerAtt) {
+      usbAttEl.addEventListener("click", () => openLightbox(readerAtt.src, readerAtt.title, readerAtt.caption));
+    }
 
     body.querySelector("#usb-pub").addEventListener("click", () => { AUD.playClick(); S.usbSelected = "public"; renderUsb(body); });
     body.querySelector("#usb-l1").addEventListener("click", () => {
@@ -2315,7 +2393,7 @@
       receiptHtml = `
         <div class="ending-receipt ending-reveal" data-end-step="receipt">
           <div class="receipt-head">
-            <img src="assets/img/logo_zhenmosi_donghai_dark.png" alt="镇魔司东海署蓝徽" />
+            <img src="${esc(imgUrl("assets/img/logo_zhenmosi_donghai_dark.png"))}" alt="镇魔司东海署蓝徽" loading="lazy" decoding="async" />
             <div>
               <div style="font-weight:bold;font-size:15.5px;color:#e0f2fe;">${esc(end.receipt.header)}</div>
               <div style="font-size:12px;color:#7dd3fc;font-family:var(--font-mono);margin-top:2px;">${esc(end.receipt.docNo)}</div>

@@ -153,7 +153,7 @@ body.valve-closed.act-4 .frost-vignette { opacity: 0.48; }
 /* 4. WinXP 桌面环境（经典 Bliss 蓝天绿草壁纸） */
 .os-desktop {
   position: fixed; inset: 0;
-  background: url("assets/img/xp_bliss_wallpaper.jpg") center center / cover no-repeat #245edb;
+  background: url("assets/img/xp_bliss_wallpaper.jpg?v=8") center center / cover no-repeat #245edb;
   overflow: hidden;
 }
 .desktop-watermark {
