@@ -38,11 +38,12 @@ input, textarea, select, .selectable { user-select: text; }
 .disclaimer-overlay {
   position: fixed; inset: 0; z-index: 99999;
   background: #05070b; color: #e2e8f0;
-  display: flex; align-items: center; justify-content: center; padding: 24px;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 24px; overflow-y: auto; -webkit-overflow-scrolling: touch;
   transition: opacity 0.55s ease;
 }
 .disclaimer-overlay.fade-out { opacity: 0; pointer-events: none; }
-.disclaimer-box { max-width: 640px; text-align: center; font-family: var(--font-serif); line-height: 1.9; }
+.disclaimer-box { max-width: 640px; margin: auto; text-align: center; font-family: var(--font-serif); line-height: 1.9; }
 .disclaimer-title { font-size: 22px; letter-spacing: 5px; color: #f8fafc; font-weight: bold; }
 .disclaimer-divider { width: 64px; height: 2px; background: #475569; margin: 14px auto 18px; }
 .disclaimer-box p { font-size: 14.2px; color: #cbd5e1; margin: 10px 0; text-align: left; text-indent: 2em; }
@@ -272,8 +273,6 @@ body.valve-closed.act-4 .frost-vignette { opacity: 0.48; }
 }
 body.crisis-active .window-layer { top: 64px; }
 body.crisis-active .desktop-icons { top: 72px; }
-body.crisis-active .xp-window { max-height: calc(100vh - 108px); }
-body.crisis-active .xp-window.maximized { height: calc(100vh - 106px) !important; }
 .dcb-info { display: flex; align-items: center; gap: 11px; }
 .dcb-dot {
   width: 11px; height: 11px; border-radius: 50%; background: #ef4444; flex-shrink: 0;
@@ -948,9 +947,19 @@ body.crisis-active .xp-window.maximized { height: calc(100vh - 106px) !important
 
 .ending-overlay {
   position: fixed; inset: 0; z-index: 99000; background: #05080f; color: #e2e8f0;
-  overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 28px 18px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  display: flex; align-items: flex-start; justify-content: center; padding: 28px 18px;
 }
-.ending-stage { max-width: 720px; width: 100%; line-height: 1.95; font-family: var(--font-serif); padding: 14px 0 36px; }
+.ending-stage { max-width: 720px; width: 100%; margin: auto; line-height: 1.95; font-family: var(--font-serif); padding: 14px 0 36px; }
+.ending-photo-box {
+  margin: 16px 0; padding: 10px; background: #0b1220; border: 1px solid #334155; border-radius: 5px;
+  text-align: center;
+}
+.ending-photo-box img {
+  max-width: 100%; max-height: 290px; border-radius: 3px; border: 1px solid #475569;
+  box-shadow: 0 6px 22px rgba(0,0,0,0.6); display: block; margin: 0 auto;
+}
+.ending-photo-cap { font-family: var(--font-sans); font-size: 11.8px; color: #94a3b8; margin-top: 7px; }
 .ending-reveal {
   opacity: 0; transform: translateY(14px);
   transition: opacity 1.15s ease, transform 1.15s ease;
@@ -1132,10 +1141,19 @@ body.crisis-active .xp-window.maximized { height: calc(100vh - 106px) !important
   .phone-right { overflow: visible; flex: none; }
   .bbs-post-left { width: 100%; border-right: none; border-bottom: 1px solid #d4e1ef; }
   .legacy-grid, .quiz-fill-grid { grid-template-columns: 1fr; }
-  .door-crisis-bar { flex-direction: column; align-items: flex-start; padding: 7px 10px; gap: 6px; }
-  body.crisis-active .window-layer { top: 132px; }
-  body.crisis-active .desktop-icons { top: 136px; }
-  .access-row { grid-template-columns: 64px 90px 1fr; }
+  .door-crisis-bar { flex-direction: column; align-items: flex-start; padding: 6px 10px; gap: 5px; }
+  .dcb-title { font-size: 12px; line-height: 1.35; }
+  .dcb-sub { display: none; }
+  .dcb-actions { width: 100%; }
+  .dcb-actions .xp-btn { flex: 1; padding: 5px 8px; font-size: 11.5px; }
+  body.crisis-active .window-layer { top: 86px; }
+  body.crisis-active .desktop-icons { top: 90px; }
+  .access-row { grid-template-columns: 64px 1fr; gap: 4px 8px; }
+  .access-row > span:nth-child(3) { font-size: 11px; color: #93c5fd; }
+  .access-row > span:nth-child(4) { grid-column: 1 / -1; }
+  .bbs-table th:nth-child(4), .bbs-table td:nth-child(4) { display: none; }
+  .bbs-table th:nth-child(1) { width: 58px !important; }
+  .bbs-table th:nth-child(3) { width: 92px !important; }
   .tray-chevron, .tray-item { display: none; }
   .start-col-right { width: 148px; }
 }
@@ -1166,25 +1184,25 @@ body.crisis-active .xp-window.maximized { height: calc(100vh - 106px) !important
   .xp-wm-win { font-size: 17px; }
   .xp-wm-pro { font-size: 11px; }
   .xp-login-host { font-size: 10.8px; }
-  .xp-login-mid { flex-direction: row; gap: 14px; padding: 6px 184px 6px max(14px, env(safe-area-inset-left)); align-items: center; justify-content: center; }
-  .xp-login-left { max-width: 178px; text-align: right; flex-shrink: 0; }
-  .xp-hosp-seal { width: 32px; height: 32px; font-size: 19px; margin-bottom: 3px; }
-  .xp-hosp-name { font-size: 15px; }
-  .xp-hosp-sub { font-size: 10px; }
-  .xp-hosp-date { font-size: 10.2px; margin-top: 4px; }
+  .xp-login-mid { flex-direction: row; gap: 12px; padding: 6px 168px 6px max(10px, env(safe-area-inset-left)); align-items: center; justify-content: center; }
+  .xp-login-left { max-width: 158px; text-align: right; flex-shrink: 0; }
+  .xp-hosp-seal { width: 30px; height: 30px; font-size: 18px; margin-bottom: 3px; }
+  .xp-hosp-name { font-size: 14px; }
+  .xp-hosp-sub { font-size: 9.8px; }
+  .xp-hosp-date { font-size: 10px; margin-top: 3px; }
   .xp-hosp-tip { display: none; }
-  .xp-login-divider { display: block; height: 132px; }
-  .xp-login-right { width: 265px; flex-shrink: 0; }
-  .xp-user-card { padding: 9px 11px; gap: 9px; }
-  .xp-user-ava { width: 38px; height: 38px; font-size: 17px; }
-  .xp-user-name { font-size: 12.8px; }
-  .xp-user-sub { font-size: 10.2px; margin: 2px 0 6px; }
-  .xp-pwd-input { height: 25px; font-size: 12px; }
-  .xp-go-btn, .xp-hint-btn { height: 25px; width: 25px; font-size: 11.5px; }
-  .xp-lock-msg { font-size: 10.5px; margin-top: 3px; min-height: 14px; }
+  .xp-login-divider { display: block; height: 126px; }
+  .xp-login-right { width: 244px; flex-shrink: 0; }
+  .xp-user-card { padding: 8px 10px; gap: 8px; }
+  .xp-user-ava { width: 36px; height: 36px; font-size: 16px; }
+  .xp-user-name { font-size: 12.2px; }
+  .xp-user-sub { font-size: 9.8px; margin: 2px 0 5px; }
+  .xp-pwd-input { height: 24px; font-size: 11.8px; }
+  .xp-go-btn, .xp-hint-btn { height: 24px; width: 24px; font-size: 11px; }
+  .xp-lock-msg { font-size: 10.2px; margin-top: 3px; min-height: 14px; }
   .sticky-note-bezel {
-    position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 40px;
-    transform: rotate(-1.2deg); width: 164px; padding: 7px 9px 6px;
+    position: absolute; right: max(8px, env(safe-area-inset-right)); bottom: 38px;
+    transform: rotate(-1.2deg); width: 150px; padding: 6px 8px 5px;
   }
   .sticky-title { font-size: 11.5px; margin-bottom: 3px; }
   .sticky-line { font-size: 10.8px; line-height: 1.45; }

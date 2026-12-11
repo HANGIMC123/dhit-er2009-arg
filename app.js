@@ -100,13 +100,31 @@
   let stethAnimId = null;
   let phoneJustDialed = false;
   const pacsImgCache = {};
-  const uiScroll = { hisList: 0, hisDetail: 0, hisPid: "", oaList: 0, chmToc: 0, rtxList: 0, bbsList: 0 };
+  const uiScroll = { hisList: 0, hisDetail: 0, hisPid: "", oaList: 0, chmToc: 0, rtxList: 0, quizBox: 0, bbsList: 0 };
   let endingRevealTimers = [];
+  let doorHoldTimer = null;
+  let knockTimer = null;
+  let stateEpoch = 0;
+  let hisOrderDraft = "";
 
-  const IMG_VER = "?v=8";
+  const IMG_VER = "?v=10";
   function imgUrl(src) {
     if (!src) return "";
     return src.includes("?") ? src : (src + IMG_VER);
+  }
+  function normHalfWidth(str) {
+    return String(str || "").replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+  }
+  function clearTransientTimers() {
+    if (doorHoldTimer) { clearTimeout(doorHoldTimer); doorHoldTimer = null; }
+    if (knockTimer) { clearTimeout(knockTimer); knockTimer = null; }
+  }
+  function stopMonitorAudio() {
+    AUD.stopStethAudio();
+    S.stethPlaying = false;
+    if (stethAnimId) { cancelAnimationFrame(stethAnimId); stethAnimId = null; }
+    const btn = $("btn-steth-play");
+    if (btn) btn.textContent = "▶ 播放肺底听诊切片";
   }
 
   function getPacsImage(src) {
@@ -140,7 +158,7 @@
       lbState.y = Math.max(-maxY, Math.min(maxY, lbState.y));
     }
     img.classList.toggle("can-pan", lbState.scale > 1);
-    img.classList.toggle("dragging", !!noAnim && lbState.dragging);
+    img.classList.toggle("dragging", !!noAnim);
     img.style.transform = `translate(${lbState.x}px, ${lbState.y}px) scale(${lbState.scale})`;
     const pct = $("lb-zoom-pct");
     if (pct) pct.textContent = Math.round(lbState.scale * 100) + "%";
@@ -155,9 +173,10 @@
     lbState.dragging = false;
     const url = imgUrl(src);
     if (img.getAttribute("data-loaded-src") !== url) {
+      img.removeAttribute("data-loaded-src");
       img.style.opacity = "0.25";
       img.onload = () => { img.setAttribute("data-loaded-src", url); img.style.opacity = "1"; };
-      img.onerror = () => { img.style.opacity = "1"; };
+      img.onerror = () => { img.removeAttribute("data-loaded-src"); img.style.opacity = "1"; };
       img.src = url;
       if (img.complete && img.naturalWidth > 0) {
         img.setAttribute("data-loaded-src", url);
@@ -290,7 +309,13 @@
         toast("东海医通 RTX · 新消息", "周丽萍、李明远、吴建国在值班期间发来临床通知，请查阅。", () => openApp("rtx"));
       }, 900);
     }
-    if (S.act === 4 && !S.doorHeld) showCrisisBar();
+    if (S.act === 4) {
+      if (S.doorHeld) {
+        S.doorHeld = false;
+        saveState();
+      }
+      showCrisisBar();
+    }
   }
 
   // =========================================================================
@@ -415,7 +440,12 @@
       syncActVisuals();
       AUD.playRtxMsg();
       AUD.playCardBeep(true);
-      setTimeout(() => AUD.playPoliteKnocks(), 1100);
+      if (knockTimer) clearTimeout(knockTimer);
+      const ep4 = stateEpoch;
+      knockTimer = setTimeout(() => {
+        knockTimer = null;
+        if (ep4 === stateEpoch && S.act === 4) AUD.playPoliteKnocks();
+      }, 1100);
       showCrisisBar();
       toast("东海医通 RTX · 周丽萍发来急讯（03:20）", "“陈医生，我人就在你值班室门外端着血气标本呢，你帮我拧开下门把拿一下呗？”", () => {
         S.selectedRtx = "dm_zhou";
@@ -444,6 +474,8 @@
   function showCrisisBar() {
     $("dcb-title").textContent = "【物理警报 · 03:20】值班室门外读卡器滴响 · 门把手正在被拧动！";
     $("dcb-sub").textContent = "有人正顶在急诊值班室门外敲门，并同步用“周丽萍”账号催你开门。建议先查证【门禁审计.exe】或拨打抢救室电话再做决定！";
+    $("btn-open-door").disabled = false;
+    $("btn-hold-door").disabled = false;
     $("door-crisis-bar").classList.remove("hidden");
     document.body.classList.add("crisis-active");
   }
@@ -566,7 +598,8 @@
       if (e.target.closest("button")) return;
       toggleMax();
     });
-    makeDraggable(win, win.querySelector(".xp-titlebar"));
+    const unbindDrag = makeDraggable(win, win.querySelector(".xp-titlebar"));
+    openWins[appId].unbindDrag = unbindDrag;
     focusWindow(appId);
     renderApp(appId);
     renderTaskbarWindows();
@@ -575,6 +608,7 @@
   function minimizeApp(appId) {
     const w = openWins[appId];
     if (!w || w.minimized) return;
+    if (appId === "monitor") stopMonitorAudio();
     w.minimized = true;
     w.el.classList.add("minimized");
     if (activeWin === appId) {
@@ -602,15 +636,14 @@
     focusWindow(appId);
     if (appId === "pacs") setTimeout(drawPacsCanvas, 30);
     if (appId === "monitor") setTimeout(drawMonitorVisuals, 30);
+    if (appId === "rtx") renderApp("rtx");
+    if (appId === "bbs") renderApp("bbs");
   }
 
   function closeApp(appId) {
     if (!openWins[appId]) return;
-    if (appId === "monitor") {
-      AUD.stopStethAudio();
-      S.stethPlaying = false;
-      if (stethAnimId) { cancelAnimationFrame(stethAnimId); stethAnimId = null; }
-    }
+    if (appId === "monitor") stopMonitorAudio();
+    if (openWins[appId].unbindDrag) openWins[appId].unbindDrag();
     openWins[appId].el.remove();
     delete openWins[appId];
     if (activeWin === appId) {
@@ -631,6 +664,7 @@
   }
 
   function focusWindow(appId) {
+    const wasActive = (activeWin === appId);
     if (openWins[appId] && openWins[appId].minimized) {
       openWins[appId].minimized = false;
       openWins[appId].el.classList.remove("minimized");
@@ -641,6 +675,16 @@
     if (openWins[appId]) {
       openWins[appId].el.style.zIndex = ++zTop;
       activeWin = appId;
+    }
+    if (!wasActive && appId === "rtx" && S.unreadRtx && S.unreadRtx[S.selectedRtx]) {
+      delete S.unreadRtx[S.selectedRtx];
+      saveState();
+      renderDesktopIcons();
+    }
+    if (!wasActive && appId === "bbs" && S.act >= 4 && !S.bbsCrisisRead) {
+      S.bbsCrisisRead = true;
+      saveState();
+      renderDesktopIcons();
     }
     renderTaskbarWindows();
   }
@@ -675,12 +719,21 @@
       ox = win.offsetLeft; oy = win.offsetTop;
       focusWindow(win.dataset.app);
     });
-    window.addEventListener("mousemove", (e) => {
+    const onMove = (e) => {
       if (!dragging) return;
-      win.style.left = Math.max(0, Math.min(window.innerWidth - 120, ox + (e.clientX - sx))) + "px";
-      win.style.top = Math.max(0, Math.min(window.innerHeight - 80, oy + (e.clientY - sy))) + "px";
-    });
-    window.addEventListener("mouseup", () => { dragging = false; });
+      const layer = $("window-layer");
+      const maxX = Math.max(0, (layer ? layer.clientWidth : window.innerWidth) - 120);
+      const maxY = Math.max(0, (layer ? layer.clientHeight : (window.innerHeight - 36)) - 34);
+      win.style.left = Math.max(0, Math.min(maxX, ox + (e.clientX - sx))) + "px";
+      win.style.top = Math.max(0, Math.min(maxY, oy + (e.clientY - sy))) + "px";
+    };
+    const onUp = () => { dragging = false; };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
   }
 
   function openDialog(title, msg, buttons) {
@@ -822,9 +875,11 @@
         </div>`;
     }
     if (cur.requiresOrders) {
+      const pickedOrder = hisOrderDraft || S.orderChoice;
+      const lockedOrder = S.act >= 5;
       const optsHtml = EMR.CLINICAL_ORDERS.map((o) => `
-        <label class="order-opt">
-          <div><input type="radio" name="er_order" value="${o.id}" ${S.orderChoice === o.id ? "checked" : ""} />
+        <label class="order-opt" style="${lockedOrder ? "opacity:0.72;cursor:default;" : ""}">
+          <div><input type="radio" name="er_order" value="${o.id}" ${pickedOrder === o.id ? "checked" : ""} ${lockedOrder ? "disabled" : ""} />
             <span class="order-opt-title">${esc(o.title)}</span>
           </div>
           <div class="order-opt-det">${esc(o.detail)}</div>
@@ -940,12 +995,16 @@
       toast("分诊异常拦截", "已将 -0.00元 幽灵流水 #09-414* 隔离标注，拒绝纳入304床位。");
       renderHisQueue(container);
     });
+    container.querySelectorAll('input[name="er_order"]').forEach((r) => {
+      r.addEventListener("change", () => { hisOrderDraft = r.value; });
+    });
     const bOrd = container.querySelector("#btn-submit-order");
     if (bOrd) bOrd.addEventListener("click", () => {
       const sel = container.querySelector('input[name="er_order"]:checked');
       if (!sel) { AUD.playError(); toast("未选择方案", "请先在上方勾选一套抢救医嘱方案。"); return; }
       AUD.playNotify();
       S.orderChoice = sel.value;
+      hisOrderDraft = sel.value;
       S.orderSubmitted = true;
       saveState();
       if (openWins.rtx) renderApp("rtx");
@@ -974,7 +1033,8 @@
     const q = (S.hisQuery || "").trim();
     let matches = [];
     let hiddenHit = false;
-    if (q.toUpperCase() === "DHIT-19991203-103") {
+    const qNorm = normHalfWidth(q).toUpperCase();
+    if (qNorm === "DHIT-19991203-103" || qNorm === "DHIT-HOSP-01-19991203-103") {
       hiddenHit = true;
     } else if (q.length > 0) {
       const ql = q.toLowerCase();
@@ -1064,7 +1124,7 @@
               东海市区域卫生信息共享试点 · 历史病历迁移只读库（Legacy_HL7_RO）
             </div>
             <div style="font-size:12px;color:#475569;margin-top:8px;line-height:1.65;">
-              本只读接口挂载1998—2002年市属高校校医院历史归档卷宗。请严格对照信息中心《操作规范（内测v0.9）》填写全部四项复合索引字段进行精确鉴权（当前失败次数：${S.crossDbFails}）：
+              本只读接口挂载1998—2002年市属高校校医院历史归档卷宗。请严格对照信息中心《操作规范（内测v0.9）》填写全部四项复合索引字段进行精确鉴权（当前失败次数：<span id="lg-fail-cnt">${S.crossDbFails}</span>）：
             </div>
             <div class="legacy-grid">
               <div class="legacy-field"><label>1. ORG_CODE（源机构行政编码）</label><input id="lg-org" class="xp-input" /></div>
@@ -1078,11 +1138,11 @@
             </div>
           </div>
         </div>`;
-      container.querySelector("#lg-submit").addEventListener("click", () => {
-        const org = container.querySelector("#lg-org").value.trim().toUpperCase();
-        const dt = container.querySelector("#lg-date").value.trim().replace(/[-/\s]/g, "");
-        const rm = container.querySelector("#lg-room").value.trim().replace(/[^\d]/g, "");
-        const vit = container.querySelector("#lg-vital").value.trim().replace(/℃/g, "");
+      const doLegacySubmit = () => {
+        const org = normHalfWidth(container.querySelector("#lg-org").value).trim().toUpperCase();
+        const dt = normHalfWidth(container.querySelector("#lg-date").value).trim().replace(/[-/.\s年月日]/g, "");
+        const rm = normHalfWidth(container.querySelector("#lg-room").value).trim().replace(/[^\d]/g, "");
+        const vit = normHalfWidth(container.querySelector("#lg-vital").value).trim().replace(/[℃°c度\s]/gi, "");
         if (org === "DHIT-HOSP-01" && dt === "19991203" && rm === "103" && (vit === "34.2" || vit === "34.20")) {
           AUD.playNotify();
           S.crossDbUnlocked = true;
@@ -1094,6 +1154,8 @@
           AUD.playError();
           S.crossDbFails++;
           saveState();
+          const fc = container.querySelector("#lg-fail-cnt");
+          if (fc) fc.textContent = S.crossDbFails;
           const bad = [];
           if (org !== "DHIT-HOSP-01") bad.push("ORG_CODE");
           if (dt !== "19991203") bad.push("EVENT_DATE");
@@ -1101,6 +1163,10 @@
           if (vit !== "34.2" && vit !== "34.20") bad.push("VITAL_LOCK");
           container.querySelector("#lg-msg").textContent = `鉴权拒绝：校验未通过字段 [${bad.join(" / ")}]（审计日志已记）。`;
         }
+      };
+      container.querySelector("#lg-submit").addEventListener("click", doLegacySubmit);
+      container.querySelectorAll(".legacy-field input").forEach((inp) => {
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") doLegacySubmit(); });
       });
     } else {
       container.innerHTML = `
@@ -1216,9 +1282,9 @@
             <button class="xp-btn" id="pacs-reset" type="button">默认纵隔窗</button>
           </div>
           ${curStudy.imgSrc ? `<button class="xp-btn" id="pacs-raw-view" type="button" style="width:100%;">🔍 全屏查看原始胶片扫描件</button>` : ""}
-          ${S.crossDbUnlocked && is412 ? `
-            <button class="xp-btn ${S.pacsOverlayOn ? "success" : "primary"}" id="pacs-ov1999" type="button" style="width:100%;">
-              ${S.pacsOverlayOn ? "✓ 双片同屏对照中（2009 vs 1999）" : "双片同屏对照：2009 #412 vs 1999 #112"}
+          ${S.crossDbUnlocked && (is412 || S.pacsStudy === "DX-19991203-0112") ? `
+            <button class="xp-btn ${S.pacsOverlayOn && is412 ? "success" : "primary"}" id="pacs-ov1999" type="button" style="width:100%;">
+              ${S.pacsOverlayOn && is412 ? "✓ 双片同屏对照中（2009 vs 1999）" : "双片同屏对照：2009 #412 vs 1999 #112"}
             </button>` : ""}
           <div class="pacs-readout" id="pacs-readout"></div>
           <div id="pacs-found-wrap"></div>
@@ -1261,7 +1327,12 @@
     const ovBtn = body.querySelector("#pacs-ov1999");
     if (ovBtn) ovBtn.addEventListener("click", () => {
       AUD.playNotify();
-      S.pacsOverlayOn = !S.pacsOverlayOn;
+      if (S.pacsStudy !== "DX-20091203-0412") {
+        S.pacsStudy = "DX-20091203-0412";
+        S.pacsOverlayOn = true;
+      } else {
+        S.pacsOverlayOn = !S.pacsOverlayOn;
+      }
       if (S.pacsOverlayOn) {
         S.pacsOverlayDone = true;
         if (openWins.rtx) renderApp("rtx");
@@ -1473,6 +1544,11 @@
         </div>`;
 
       mb.querySelector("#btn-steth-play").addEventListener("click", () => {
+        if (!S.stethPlaying && $("tray-audio") && $("tray-audio").textContent === "🔇") {
+          const m = AUD.toggleMute();
+          $("tray-audio").textContent = m ? "🔇" : "🔊";
+          syncActVisuals();
+        }
         S.stethPlaying = !S.stethPlaying;
         if (S.stethPlaying) AUD.startStethAudio(S.stethNotch);
         else AUD.stopStethAudio();
@@ -1530,7 +1606,7 @@
     const filtered = S.oaFilter === "ALL" ? visibleDocs : visibleDocs.filter((d) =>
       `${d.cat} ${d.title} ${d.dept} ${d.docNo} ${d.body}`.toLowerCase().includes(S.oaFilter.toLowerCase())
     );
-    const cur = filtered.find((d) => d.id === S.selectedOa) || filtered[0] || visibleDocs[0];
+    const cur = filtered.find((d) => d.id === S.selectedOa) || filtered[0] || null;
 
     const prevOaList = body.querySelector(".oa-list");
     if (prevOaList) uiScroll.oaList = prevOaList.scrollTop;
@@ -1627,9 +1703,11 @@
     AUD.playClick();
     if (openWins.rtx) renderApp("rtx");
 
-    // Realistic delayed in-character responses
+    // Realistic delayed in-character responses (epoch-guarded against rollback)
+    const sentEpoch = stateEpoch;
     (opt.replies || []).forEach((rep, idx) => {
       setTimeout(() => {
+        if (sentEpoch !== stateEpoch) return;
         if (!S.rtxExtraMsgs) S.rtxExtraMsgs = {};
         if (!Array.isArray(S.rtxExtraMsgs[chanId])) S.rtxExtraMsgs[chanId] = [];
         const repTime = computeRtxReplyTime(chanId);
@@ -1637,18 +1715,19 @@
           time: repTime,
           sender: rep.sender,
           abnormal: !!rep.abnormal,
-          postCrisis: isPost || S.act >= 4,
+          postCrisis: isPost,
           text: rep.text
         });
         saveState();
         AUD.playRtxMsg();
-        if (openWins.rtx && S.selectedRtx === chanId) {
+        const rtxVisible = !!(openWins.rtx && !openWins.rtx.minimized && activeWin === "rtx");
+        if (rtxVisible && S.selectedRtx === chanId) {
           renderApp("rtx");
         } else {
           S.unreadRtx[chanId] = (S.unreadRtx[chanId] || 0) + 1;
           saveState();
           renderDesktopIcons();
-          if (openWins.rtx) renderApp("rtx");
+          if (openWins.rtx && !openWins.rtx.minimized && S.selectedRtx !== "dm_qin") renderApp("rtx");
         }
       }, 480 + idx * 650);
     });
@@ -1663,7 +1742,8 @@
       });
     }
     const cur = chans.find((c) => c.id === S.selectedRtx) || chans[0];
-    if (S.unreadRtx[cur.id]) {
+    const rtxIsVisible = !!(openWins.rtx && !openWins.rtx.minimized && activeWin === "rtx");
+    if (rtxIsVisible && S.unreadRtx[cur.id]) {
       delete S.unreadRtx[cur.id];
       saveState();
       renderDesktopIcons();
@@ -1740,10 +1820,14 @@
 
     const prevRtxList = body.querySelector(".rtx-list");
     if (prevRtxList) uiScroll.rtxList = prevRtxList.scrollTop;
+    const prevQuizBox = body.querySelector(".quiz-box");
+    if (prevQuizBox) uiScroll.quizBox = prevQuizBox.scrollTop;
 
     body.innerHTML = `<div class="rtx-wrap"><div class="rtx-list">${listHtml}</div><div class="rtx-main">${rightHtml}</div></div>`;
     const newRtxList = body.querySelector(".rtx-list");
     if (newRtxList) newRtxList.scrollTop = uiScroll.rtxList;
+    const newQuizBox = body.querySelector(".quiz-box");
+    if (newQuizBox) newQuizBox.scrollTop = uiScroll.quizBox;
     body.querySelectorAll(".rtx-chan").forEach((el) => {
       el.addEventListener("click", () => { AUD.playClick(); S.selectedRtx = el.dataset.cid; renderRtx(body); });
     });
@@ -1798,7 +1882,7 @@
         ${qHtml}
         <div style="display:flex;gap:10px;align-items:center;padding:6px 0 18px;flex-wrap:wrap;">
           <button id="btn-submit-qin" class="xp-btn primary" type="button" style="padding:7px 18px;font-weight:bold;">提交0717终极临床鉴证报告</button>
-          <span style="font-size:11.5px;color:#475569;">若仍有未解锁的1999旧档、PACS叠合或8019关阀步骤，可先切回其他窗口补齐后再提交！</span>
+          <span style="font-size:11.5px;color:#475569;">若仍有未解锁的1999旧档、PACS 1999双片同屏对照或8019关阀步骤，可先切回其他窗口补齐后再提交！</span>
         </div>
       </div>`;
   }
@@ -1841,7 +1925,7 @@
         } else if (q.type === "fill4") {
           ok = q.fields.every((f) => {
             const el = body.querySelector(`input[data-fill="${f.key}"]`);
-            const v = (el ? el.value : "").trim().replace(/[,\s℃Hz]/gi, "");
+            const v = normHalfWidth(el ? el.value : "").trim().replace(/[,，、\-·\s℃°c度赫兹Hz]/gi, "");
             return f.accept.some((a) => a.replace(/,/g, "") === v);
           });
         }
@@ -1860,7 +1944,7 @@
         const gaps = [];
         if (score < 7) gaps.push(`答辩得分 ${score}/8（未达7题线，失分：${missed.join("、")}）`);
         if (!S.pacsCodeFound) gaps.push("未在PACS按标准肺窗反色复核#09-412胸片");
-        if (!S.pacsOverlayDone) gaps.push("未在PACS载入1999 #112封存片档案对照");
+        if (!S.pacsOverlayDone) gaps.push("未在PACS执行双片同屏对照（2009 #412 vs 1999 #112）");
         if (!S.stethAnalyzed) gaps.push("未在304声谱仪开启50Hz硬件陷波滤除分析");
         if (!S.valveClosed) gaps.push("未通知8019关闭东翼供排水总阀");
         if (!S.rev990417Rejected) gaps.push("未驳回990417红字覆写");
@@ -1885,9 +1969,10 @@
           <div class="phone-keypad">
             ${keys.map((k) => `<button class="phone-key" data-k="${k}" type="button">${k}</button>`).join("")}
           </div>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:5px;">
             <button id="ph-dial" class="xp-btn success" style="flex:1;font-weight:bold;" type="button">📞 拨号</button>
-            <button id="ph-clr" class="xp-btn" type="button">退格/清除</button>
+            <button id="ph-clr" class="xp-btn" type="button" title="删除一位数字">⌫</button>
+            <button id="ph-clear-all" class="xp-btn" type="button" title="清空号码">清空</button>
           </div>
         </div>
         <div class="phone-right">
@@ -1915,6 +2000,12 @@
     });
     body.querySelector("#ph-clr").addEventListener("click", () => {
       AUD.playClick();
+      if (phoneJustDialed) { S.phoneInput = ""; phoneJustDialed = false; }
+      else S.phoneInput = S.phoneInput.slice(0, -1);
+      updateNum();
+    });
+    body.querySelector("#ph-clear-all").addEventListener("click", () => {
+      AUD.playClick();
       S.phoneInput = "";
       phoneJustDialed = false;
       updateNum();
@@ -1934,7 +2025,9 @@
       if (!line) {
         AUD.playError();
         S.phoneLog = `拨打 [${S.phoneInput || "空号"}]：\n（嘟嘟嘟——忙音）您拨打的分机为空号，请核对院内OA、病历页眉或交接本后重新输入。`;
-        body.querySelector("#ph-log").textContent = S.phoneLog;
+        const logEl = body.querySelector("#ph-log");
+        logEl.textContent = S.phoneLog;
+        logEl.scrollTop = 0;
         return;
       }
       if (line.sfx === "fax") AUD.playFaxTone();
@@ -1955,7 +2048,7 @@
         } else {
           txt = line.textNormal;
         }
-      } else if (clean === "8012" && S.orderSubmitted && line.textOrdered) {
+      } else if (clean === "8012" && S.orderSubmitted && S.orderChoice === "dry_o2" && line.textOrdered) {
         txt = line.textOrdered;
       } else if (line.textAct5 && S.act >= 5) {
         txt = line.textAct5;
@@ -1972,7 +2065,9 @@
         toast("东翼供排水总阀已拧死", "水暖老马已彻底关闭负一层老急诊楼东翼总闸阀，304室地漏倒灌冷压阻断。");
       }
       S.phoneLog = `【已接通：${line.title}（${S.phoneInput}）】\n\n${txt}`;
-      body.querySelector("#ph-log").textContent = S.phoneLog;
+      const logEl = body.querySelector("#ph-log");
+      logEl.textContent = S.phoneLog;
+      logEl.scrollTop = 0;
     });
   }
 
@@ -2088,7 +2183,7 @@
             <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
               <button class="xp-btn ${S.usbSelected === "l1_a" ? "primary" : ""}" id="usb-f1a" type="button">📄 1999人事调动通知书.doc</button>
               <button class="xp-btn ${S.usbSelected === "l1_b" ? "primary" : ""}" id="usb-f1b" type="button">📄 白大褂内衬抄录备忘.txt</button>
-              ${S.usbLayer2Unlocked ? `<button class="xp-btn ${S.usbSelected === "l2" ? "primary" : ""}" id="usb-f2" type="button">📑 1999急救失误复盘.enc</button>` : ""}
+              ${S.usbLayer2Unlocked ? `<button class="xp-btn ${S.usbSelected === "l2" ? "primary" : ""}" id="usb-f2" type="button">📑 103_Clinical_Protocol.enc</button>` : ""}
             </div>` : ""}
           <div class="usb-reader selectable">${esc(readerText || "点击上方文件查看内容，加密压缩包需输入正确口令解压。")}</div>
           ${readerAtt ? `
@@ -2130,7 +2225,7 @@
         S.usbSelected = "l2";
         saveState();
         if (openWins.rtx) renderApp("rtx");
-        toast("二级加密解密成功", "已解开陈明1999年亲笔《关于“干燥溺水”急救失误的血泪复盘》！");
+        toast("二级加密解密成功", "已解开 103_Clinical_Protocol.enc（陈明 1999-12-05 宿舍加密备忘）。");
         renderUsb(body);
       });
     });
@@ -2282,7 +2377,8 @@
   }
 
   function renderBbs(body) {
-    if (S.act >= 4 && !S.bbsCrisisRead) {
+    const bbsVisible = !!(openWins.bbs && !openWins.bbs.minimized && activeWin === "bbs");
+    if (bbsVisible && S.act >= 4 && !S.bbsCrisisRead) {
       S.bbsCrisisRead = true;
       saveState();
       renderDesktopIcons();
@@ -2399,6 +2495,7 @@
 
     body.querySelector("#bbs-ie-home").addEventListener("click", () => {
       AUD.playClick();
+      uiScroll.bbsList = 0;
       S.bbsBoard = "ALL";
       S.bbsThreadId = "";
       S.bbsQuery = "";
@@ -2407,6 +2504,7 @@
     body.querySelectorAll(".bbs-tab").forEach((b) => {
       b.addEventListener("click", () => {
         AUD.playClick();
+        uiScroll.bbsList = 0;
         S.bbsBoard = b.dataset.bid;
         S.bbsThreadId = "";
         renderBbs(body);
@@ -2414,6 +2512,7 @@
     });
     const doSearch = () => {
       AUD.playClick();
+      uiScroll.bbsList = 0;
       S.bbsQuery = body.querySelector("#bbs-q").value.trim();
       S.bbsThreadId = "";
       renderBbs(body);
@@ -2421,7 +2520,7 @@
     body.querySelector("#bbs-q-go").addEventListener("click", doSearch);
     body.querySelector("#bbs-q").addEventListener("keydown", (e) => { if (e.key === "Enter") doSearch(); });
     const clr = body.querySelector("#bbs-q-clr");
-    if (clr) clr.addEventListener("click", () => { AUD.playClick(); S.bbsQuery = ""; S.bbsThreadId = ""; renderBbs(body); });
+    if (clr) clr.addEventListener("click", () => { AUD.playClick(); uiScroll.bbsList = 0; S.bbsQuery = ""; S.bbsThreadId = ""; renderBbs(body); });
     body.querySelectorAll(".bbs-row").forEach((r) => {
       r.addEventListener("click", () => {
         AUD.playClick();
@@ -2455,7 +2554,8 @@
     const end = HOSP.ENDINGS[code];
     if (!end) return;
     clearEndingTimers();
-    AUD.stopStethAudio();
+    clearTransientTimers();
+    stopMonitorAudio();
     AUD.setAmbientHum(0);
 
     // Custom atmospheric music: soothing dawn relief for good endings, cold dread for bad endings, lonely minor for NE
@@ -2470,10 +2570,18 @@
     }
 
     const ov = $("ending-overlay");
+    let photoHtml = "";
+    if (end.photo) {
+      photoHtml = `
+        <div class="ending-photo-box ending-reveal" data-end-step="p_photo">
+          <img src="${esc(imgUrl(end.photo.src))}" alt="${esc(end.photo.caption)}" loading="lazy" decoding="async" />
+          <div class="ending-photo-cap">${esc(end.photo.caption)}</div>
+        </div>`;
+    }
     let receiptHtml = "";
     if (end.receipt) {
       receiptHtml = `
-        <div class="ending-receipt ending-reveal" data-end-step="receipt">
+        <div class="ending-receipt ending-reveal selectable" data-end-step="receipt">
           <div class="receipt-head">
             <img src="${esc(imgUrl("assets/img/logo_zhenmosi_donghai_dark.png"))}" alt="镇魔司东海署蓝徽" loading="lazy" decoding="async" />
             <div>
@@ -2490,10 +2598,11 @@
 
     // Progressive cinema order: Paragraphs appear slowly one-by-one -> Ending Type/Title & Receipt reveal LAST!
     ov.innerHTML = `
-      <div class="ending-stage">
+      <div class="ending-stage selectable">
         <div class="ending-story-list">
           ${end.body.map((p, idx) => `<p class="ending-para ending-reveal" data-end-step="p${idx}">${esc(p)}</p>`).join("")}
         </div>
+        ${photoHtml}
         <div class="ending-finale-box ending-reveal" data-end-step="finale">
           <div class="ending-tag ${end.tone}">ENDING · ${esc(end.code)}</div>
           <div class="ending-title">${esc(end.name)}</div>
@@ -2535,7 +2644,8 @@
         }
       }, delay);
       endingRevealTimers.push(tId);
-      if (step.startsWith("p")) delay += 2350;
+      if (step === "p_photo") delay += 1700;
+      else if (step.startsWith("p")) delay += 2350;
       else if (step === "finale") delay += 1100;
       else if (step === "receipt") delay += 1200;
       else delay += 700;
@@ -2546,24 +2656,35 @@
       if (!allShown) showAllNow();
     };
 
-    const leaveEnding = () => {
+    const leaveEnding = (skipRestoreAct4) => {
       clearEndingTimers();
       AUD.stopEndingMusic();
       ov.classList.add("hidden");
+      if (!skipRestoreAct4 && S.act === 4) {
+        S.doorHeld = false;
+        saveState();
+        showCrisisBar();
+      }
+      syncActVisuals();
     };
     const rb = ov.querySelector("#end-rollback");
-    if (rb) rb.addEventListener("click", () => { leaveEnding(); rollbackSnapshot(); });
-    ov.querySelector("#end-return").addEventListener("click", () => { AUD.playClick(); leaveEnding(); });
-    ov.querySelector("#end-gallery").addEventListener("click", () => { AUD.playClick(); leaveEnding(); openArchiveModal(); });
-    ov.querySelector("#end-reset").addEventListener("click", () => { leaveEnding(); resetGame(); });
+    if (rb) rb.addEventListener("click", () => { leaveEnding(true); rollbackSnapshot(); });
+    ov.querySelector("#end-return").addEventListener("click", () => { AUD.playClick(); leaveEnding(false); });
+    ov.querySelector("#end-gallery").addEventListener("click", () => { AUD.playClick(); leaveEnding(false); openArchiveModal(); });
+    ov.querySelector("#end-reset").addEventListener("click", () => { leaveEnding(true); resetGame(); });
   }
 
   function rollbackSnapshot() {
     if (!S.snapshot0315) return;
+    stateEpoch++;
+    clearTransientTimers();
+    stopMonitorAudio();
     AUD.playNotify();
     const keepEnds = S.endings.slice();
-    const keepSnap = JSON.parse(JSON.stringify(S.snapshot0315));
-    S = Object.assign(defaultState(), keepSnap, { endings: keepEnds, snapshot0315: keepSnap, loggedIn: true });
+    const snapForState = JSON.parse(JSON.stringify(S.snapshot0315));
+    const snapStored = JSON.parse(JSON.stringify(S.snapshot0315));
+    hisOrderDraft = "";
+    S = Object.assign(defaultState(), snapForState, { endings: keepEnds, snapshot0315: snapStored, loggedIn: true });
     saveState();
     hideCrisisBar();
     Object.keys(openWins).forEach((k) => closeApp(k));
@@ -2618,19 +2739,28 @@
     $("tray-audio").addEventListener("click", () => {
       const m = AUD.toggleMute();
       $("tray-audio").textContent = m ? "🔇" : "🔊";
+      if (m) stopMonitorAudio();
+      else syncActVisuals();
     });
     $("tray-advance").addEventListener("click", handleManualAdvance);
     $("start-btn-advance").addEventListener("click", () => { $("start-menu").classList.add("hidden"); $("btn-start").classList.remove("open"); handleManualAdvance(); });
     $("start-btn-endings").addEventListener("click", () => { $("start-menu").classList.add("hidden"); $("btn-start").classList.remove("open"); openArchiveModal(); });
     $("start-btn-snap").addEventListener("click", () => { $("start-menu").classList.add("hidden"); $("btn-start").classList.remove("open"); rollbackSnapshot(); });
     $("start-btn-lock").addEventListener("click", () => {
+      clearTransientTimers();
+      stopMonitorAudio();
+      AUD.setAmbientHum(0);
+      S.loggedIn = false;
+      saveState();
       $("start-menu").classList.add("hidden");
       $("btn-start").classList.remove("open");
       $("os-desktop").classList.add("hidden");
       const lcd = $("lock-clock-date");
       if (lcd) lcd.textContent = `2009年12月3日 星期四 · ${ACT_TIMES[S.act] || "02:14"}`;
+      $("lock-msg").textContent = "";
       $("lock-screen").classList.remove("hidden");
       $("lock-pwd-input").value = "";
+      setTimeout(() => $("lock-pwd-input").focus(), 40);
     });
     $("start-btn-reset").addEventListener("click", () => {
       $("start-menu").classList.add("hidden");
@@ -2751,11 +2881,15 @@
     window.addEventListener("resize", handleViewportResize);
     window.addEventListener("orientationchange", () => setTimeout(handleViewportResize, 120));
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !$("img-lightbox").classList.contains("hidden")) closeLightbox();
+      if (e.key !== "Escape") return;
+      if (!$("img-lightbox").classList.contains("hidden")) closeLightbox();
+      else if (!$("os-dialog").classList.contains("hidden")) $("os-dialog").classList.add("hidden");
+      else if (!$("archive-modal").classList.contains("hidden")) $("archive-modal").classList.add("hidden");
     });
 
     // Fourth-Act Physical Door Controls
     $("btn-open-door").addEventListener("click", () => {
+      clearTransientTimers();
       AUD.playCardBeep(true);
       hideCrisisBar();
       triggerEnding("BE3");
@@ -2764,13 +2898,23 @@
       if (S.doorHeld) return;
       AUD.playPoliteKnocks();
       S.doorHeld = true;
+      $("btn-open-door").disabled = true;
+      $("btn-hold-door").disabled = true;
       saveState();
       if (openWins.rtx) renderApp("rtx");
       $("dcb-title").textContent = "已死守反锁门锁 · 门外传来三声礼貌轻敲后归于死寂";
-      $("dcb-sub").textContent = S.valveClosed
-        ? "东翼水阀已闭，门外4.1℃寒意正在退去……即将进入 04:15 黎明前鉴证。"
-        : "门外读卡器发出一声孤零零的嘀声后沉寂……即将进入 04:15 黎明前鉴证。";
-      setTimeout(() => { advanceAct(5); }, 2200);
+      const safeOrder = (S.orderChoice !== "wet_o2" && S.orderChoice !== "routine_sign");
+      $("dcb-sub").textContent = safeOrder
+        ? (S.valveClosed
+            ? "东翼水阀已闭，门外4.1℃寒意正在退去……即将进入 04:15 黎明前鉴证。"
+            : "门外读卡器发出一声孤零零的嘀声后沉寂……即将进入 04:15 黎明前鉴证。")
+        : "门外暂归沉寂，但病房医嘱执行窗口已至……正在推进后续病程。";
+      const epHold = stateEpoch;
+      doorHoldTimer = setTimeout(() => {
+        doorHoldTimer = null;
+        if (epHold !== stateEpoch || S.act !== 4) return;
+        advanceAct(5);
+      }, 2200);
     });
   }
 
