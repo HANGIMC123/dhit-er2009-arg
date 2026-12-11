@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>MED-WS-ER04 — 东海市第一人民医院急诊临床工作站 (Windows XP)</title>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body class="act-1">
 
@@ -100,13 +100,19 @@
     <!-- 桌面图标网格 -->
     <div id="desktop-icons" class="desktop-icons" aria-label="桌面图标"></div>
 
-    <!-- 第四幕物理世界值班室门控警示栏（03:20危机激活后自动浮现） -->
+    <!-- 第四幕物理世界值班室门控警示栏（03:20危机激活后自动浮现 · 3分钟倒计时 + 双证据拒门） -->
     <div id="door-crisis-bar" class="door-crisis-bar hidden">
       <div class="dcb-info">
         <span class="dcb-dot"></span>
-        <div>
-          <div class="dcb-title" id="dcb-title">值班室防盗门：已反锁（门外有敲门声与冷风渗入）</div>
-          <div class="dcb-sub" id="dcb-sub">东翼走廊照明已断电 · 核验真伪前请谨慎决定是否开门</div>
+        <div style="min-width:0;">
+          <div class="dcb-head-row">
+            <div class="dcb-title" id="dcb-title">值班室防盗门：已反锁（门外有敲门声与冷风渗入）</div>
+            <div class="dcb-badges">
+              <span id="dcb-timer" class="dcb-timer" title="防盗门锁承压倒计时，归零前须核实证据并拒绝开门">⏱ 03:00</span>
+              <span id="dcb-ev" class="dcb-ev" title="至少核实两处证明门外绝非人类的证据后方可拒绝开门">证据 0/2</span>
+            </div>
+          </div>
+          <div class="dcb-sub" id="dcb-sub">东翼走廊照明已断电 · 请于倒计时归零前至少核实 2 项门外绝非人类的异常证据再拒绝开门</div>
         </div>
       </div>
       <div class="dcb-actions">
@@ -239,10 +245,10 @@
   <!-- 7. 全屏结局演出幕布 -->
   <div id="ending-overlay" class="ending-overlay hidden"></div>
 
-  <script src="audio.js?v=10"></script>
-  <script src="data_emr.js?v=10"></script>
-  <script src="data_hospital.js?v=10"></script>
-  <script src="data_extras.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="audio.js?v=11"></script>
+  <script src="data_emr.js?v=11"></script>
+  <script src="data_hospital.js?v=11"></script>
+  <script src="data_extras.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

@@ -262,26 +262,46 @@ body.valve-closed.act-4 .frost-vignette { opacity: 0.48; }
   text-shadow: none;
 }
 
-/* 第四幕值班室门控条 */
+/* 第四幕值班室门控条（含 3 分钟倒计时与双证据进度） */
 .door-crisis-bar {
   position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 8400;
-  width: min(760px, 96vw); padding: 8px 14px;
+  width: min(860px, 96vw); padding: 7px 13px;
   background: linear-gradient(90deg, #2b0c10, #1c1018);
   border: 2px solid #ef4444; border-radius: 5px;
   box-shadow: 0 10px 26px rgba(0,0,0,0.65);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #fee2e2;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #fee2e2;
 }
-body.crisis-active .window-layer { top: 64px; }
-body.crisis-active .desktop-icons { top: 72px; }
-.dcb-info { display: flex; align-items: center; gap: 11px; }
+body.crisis-active .window-layer { top: 82px; }
+body.crisis-active .desktop-icons { top: 86px; }
+.dcb-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.dcb-head-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dcb-dot {
   width: 11px; height: 11px; border-radius: 50%; background: #ef4444; flex-shrink: 0;
   box-shadow: 0 0 10px #ef4444; animation: pulseDot 1.2s infinite;
 }
 @keyframes pulseDot { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
-.dcb-title { font-weight: bold; font-size: 13.5px; color: #fecaca; }
-.dcb-sub { font-size: 11.5px; color: #fca5a5; margin-top: 2px; }
-.dcb-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.dcb-title { font-weight: bold; font-size: 13px; color: #fecaca; }
+.dcb-badges { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.dcb-timer {
+  font-family: var(--font-mono); font-size: 12px; font-weight: bold;
+  padding: 1px 7px; border-radius: 3px;
+  background: #450a0a; border: 1px solid #f87171; color: #fef08a;
+  letter-spacing: 0.5px; white-space: nowrap;
+}
+.dcb-timer.urgent {
+  background: #b91c1c; border-color: #ffffff; color: #ffffff;
+  animation: pulseDot 0.75s infinite;
+}
+.dcb-ev {
+  font-family: var(--font-mono); font-size: 11.5px; font-weight: bold;
+  padding: 1px 7px; border-radius: 3px;
+  background: #1e293b; border: 1px solid #64748b; color: #cbd5e1; white-space: nowrap;
+}
+.dcb-ev.ready {
+  background: #14532d; border-color: #4ade80; color: #dcfce7;
+}
+.dcb-sub { font-size: 11.5px; color: #fca5a5; margin-top: 2px; line-height: 1.4; }
+.dcb-actions { display: flex; gap: 7px; flex-shrink: 0; }
 
 /* 多窗口层 & 正统 WinXP Luna 蓝框窗体 */
 .window-layer {
@@ -1141,13 +1161,15 @@ body.crisis-active .desktop-icons { top: 72px; }
   .phone-right { overflow: visible; flex: none; }
   .bbs-post-left { width: 100%; border-right: none; border-bottom: 1px solid #d4e1ef; }
   .legacy-grid, .quiz-fill-grid { grid-template-columns: 1fr; }
-  .door-crisis-bar { flex-direction: column; align-items: flex-start; padding: 6px 10px; gap: 5px; }
-  .dcb-title { font-size: 12px; line-height: 1.35; }
+  .door-crisis-bar { flex-direction: column; align-items: stretch; padding: 5px 9px; gap: 5px; }
+  .dcb-head-row { gap: 4px 6px; }
+  .dcb-title { font-size: 11.5px; line-height: 1.3; }
+  .dcb-timer, .dcb-ev { font-size: 10.8px; padding: 1px 5px; }
   .dcb-sub { display: none; }
   .dcb-actions { width: 100%; }
-  .dcb-actions .xp-btn { flex: 1; padding: 5px 8px; font-size: 11.5px; }
-  body.crisis-active .window-layer { top: 86px; }
-  body.crisis-active .desktop-icons { top: 90px; }
+  .dcb-actions .xp-btn { flex: 1; padding: 4px 7px; font-size: 11.5px; }
+  body.crisis-active .window-layer { top: 106px; }
+  body.crisis-active .desktop-icons { top: 108px; }
   .access-row { grid-template-columns: 64px 1fr; gap: 4px 8px; }
   .access-row > span:nth-child(3) { font-size: 11px; color: #93c5fd; }
   .access-row > span:nth-child(4) { grid-column: 1 / -1; }
@@ -1295,15 +1317,17 @@ body.crisis-active .desktop-icons { top: 72px; }
   .usb-item { width: 148px; padding: 6px 8px; }
   .usb-reader { padding: 9px 11px; font-size: 12.2px; line-height: 1.65; }
 
-  /* 6. 第四幕危机横幅：横屏压成单行紧凑警示条 */
+  /* 6. 第四幕危机横幅：横屏压成单行紧凑警示条（含倒计时与双证据徽章） */
   .door-crisis-bar {
-    top: 2px; width: calc(100vw - 12px); padding: 4px 10px; gap: 8px; flex-direction: row !important; align-items: center !important;
+    top: 2px; width: calc(100vw - 12px); padding: 3px 8px; gap: 6px; flex-direction: row !important; align-items: center !important;
   }
-  .dcb-title { font-size: 11.5px; }
+  .dcb-head-row { flex-wrap: nowrap; gap: 6px; }
+  .dcb-title { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dcb-timer, .dcb-ev { font-size: 10.5px; padding: 1px 5px; }
   .dcb-sub { display: none; }
-  .dcb-actions .xp-btn { padding: 3px 8px; font-size: 11px; }
-  body.crisis-active .window-layer { top: 40px; }
-  body.crisis-active .desktop-icons { top: 42px; }
+  .dcb-actions .xp-btn { padding: 3px 7px; font-size: 10.8px; white-space: nowrap; }
+  body.crisis-active .window-layer { top: 38px; }
+  body.crisis-active .desktop-icons { top: 40px; }
 
   /* 7. 开始菜单、任务栏与高清灯箱横屏优化 */
   .start-menu { width: 356px; max-height: calc(100dvh - var(--tb-h) - 4px); }

@@ -73,6 +73,8 @@
       valveClosed: false,
       verifiedFakeZhou: false,
       doorHeld: false,
+      crisisEvidences: [],
+      crisisRemainingSec: 180,
       usbLayer1Unlocked: false,
       usbLayer2Unlocked: false,
       usbSelected: "public",
@@ -104,8 +106,11 @@
   let endingRevealTimers = [];
   let doorHoldTimer = null;
   let knockTimer = null;
+  let crisisTimerInterval = null;
   let stateEpoch = 0;
   let hisOrderDraft = "";
+  const CRISIS_TOTAL_SEC = 180;
+  const CRISIS_MIN_EVIDENCE = 2;
 
   const IMG_VER = "?v=10";
   function imgUrl(src) {
@@ -115,9 +120,86 @@
   function normHalfWidth(str) {
     return String(str || "").replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
   }
+  function stopCrisisCountdown() {
+    if (crisisTimerInterval) { clearInterval(crisisTimerInterval); crisisTimerInterval = null; }
+  }
   function clearTransientTimers() {
     if (doorHoldTimer) { clearTimeout(doorHoldTimer); doorHoldTimer = null; }
     if (knockTimer) { clearTimeout(knockTimer); knockTimer = null; }
+    stopCrisisCountdown();
+  }
+  function formatCountdown(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const mm = String(Math.floor(s / 60)).padStart(2, "0");
+    const ss = String(s % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+  }
+  function updateCrisisHud() {
+    const tEl = $("dcb-timer");
+    const evEl = $("dcb-ev");
+    const rem = typeof S.crisisRemainingSec === "number" ? S.crisisRemainingSec : CRISIS_TOTAL_SEC;
+    const cnt = Array.isArray(S.crisisEvidences) ? S.crisisEvidences.length : 0;
+    if (tEl) {
+      tEl.textContent = `⏱ ${formatCountdown(rem)}`;
+      tEl.classList.toggle("urgent", rem <= 45);
+    }
+    if (evEl) {
+      evEl.textContent = cnt >= CRISIS_MIN_EVIDENCE ? `✓ 证据 ${cnt}/${CRISIS_MIN_EVIDENCE}` : `证据 ${cnt}/${CRISIS_MIN_EVIDENCE}`;
+      evEl.classList.toggle("ready", cnt >= CRISIS_MIN_EVIDENCE);
+    }
+  }
+  function recordCrisisEvidence(key, label) {
+    if (S.act !== 4 || S.doorHeld) return;
+    if (!Array.isArray(S.crisisEvidences)) S.crisisEvidences = [];
+    if (S.crisisEvidences.includes(key)) return;
+    S.crisisEvidences.push(key);
+    saveState();
+    updateCrisisHud();
+    const cnt = S.crisisEvidences.length;
+    if (cnt < CRISIS_MIN_EVIDENCE) {
+      toast(`已核实非人异常证据（${cnt}/${CRISIS_MIN_EVIDENCE}）`, `已确认「${label}」。请至少再查找 ${CRISIS_MIN_EVIDENCE - cnt} 处门外绝非人类的异常证据，方可拒绝开门。`);
+    } else if (cnt === CRISIS_MIN_EVIDENCE) {
+      toast(`非人异常证据已集齐（${cnt}/${CRISIS_MIN_EVIDENCE}）`, `已核实「${label}」等两项铁证！现在可立即点击顶部【维持反锁 · 拒绝开门】死守值班室！`);
+    }
+  }
+  function startCrisisCountdown() {
+    stopCrisisCountdown();
+    if (typeof S.crisisRemainingSec !== "number" || S.crisisRemainingSec <= 0) {
+      S.crisisRemainingSec = CRISIS_TOTAL_SEC;
+    }
+    updateCrisisHud();
+    const ep = stateEpoch;
+    crisisTimerInterval = setInterval(() => {
+      if (ep !== stateEpoch || S.act !== 4 || S.doorHeld) {
+        stopCrisisCountdown();
+        return;
+      }
+      // Pause cleanly if lock screen, ending overlay, or archive modal is covering desktop
+      if (!$("ending-overlay").classList.contains("hidden") ||
+          !$("lock-screen").classList.contains("hidden") ||
+          !$("archive-modal").classList.contains("hidden") ||
+          $("door-crisis-bar").classList.contains("hidden")) {
+        return;
+      }
+      S.crisisRemainingSec = Math.max(0, (typeof S.crisisRemainingSec === "number" ? S.crisisRemainingSec : CRISIS_TOTAL_SEC) - 1);
+      if (S.crisisRemainingSec % 5 === 0 || S.crisisRemainingSec <= 10) saveState();
+      updateCrisisHud();
+
+      if (S.crisisRemainingSec === 90) {
+        AUD.playPoliteKnocks();
+        toast("门锁承压告警（剩余 01:30）", "门外敲门力道明显加重，门缝渗出4.1℃刺骨白雾！请抓紧核实两处门外绝非人类的证据！");
+      } else if (S.crisisRemainingSec === 30) {
+        AUD.playCardBeep(true);
+        AUD.playPoliteKnocks();
+        toast("防盗门锁舌即将崩断（剩余 00:30）", "球形门把手被持续强力扭动，锁舌出现松动异响！请立刻完成核验并点击拒绝开门！");
+      } else if (S.crisisRemainingSec <= 0) {
+        stopCrisisCountdown();
+        hideCrisisBar();
+        AUD.playCardBeep(true);
+        AUD.playPoliteKnocks();
+        triggerEnding("BE3", "防盗门承压倒计时耗尽（03:00）· 异常破门而入", { breached: true });
+      }
+    }, 1000);
   }
   function stopMonitorAudio() {
     AUD.stopStethAudio();
@@ -312,8 +394,11 @@
     if (S.act === 4) {
       if (S.doorHeld) {
         S.doorHeld = false;
-        saveState();
       }
+      if (typeof S.crisisRemainingSec !== "number" || S.crisisRemainingSec <= 0) {
+        S.crisisRemainingSec = CRISIS_TOTAL_SEC;
+      }
+      saveState();
       showCrisisBar();
     }
   }
@@ -434,8 +519,10 @@
     } else if (S.act === 3) {
       toast("时钟推进至 02:55", "留观5床、6床与304室1床急需当班医师在HIS下达明确急诊抢救医嘱。", () => openApp("his"));
     } else if (S.act === 4) {
-      // Trigger Act IV Fake Zhou Liping knocking crisis!
+      // Trigger Act IV Fake Zhou Liping knocking crisis (3-minute countdown + >=2 non-human evidences required)!
       S.unreadRtx.dm_zhou = (S.unreadRtx.dm_zhou || 0) + 3;
+      S.crisisEvidences = [];
+      S.crisisRemainingSec = CRISIS_TOTAL_SEC;
       saveState();
       syncActVisuals();
       AUD.playRtxMsg();
@@ -447,7 +534,7 @@
         if (ep4 === stateEpoch && S.act === 4) AUD.playPoliteKnocks();
       }, 1100);
       showCrisisBar();
-      toast("东海医通 RTX · 周丽萍发来急讯（03:20）", "“陈医生，我人就在你值班室门外端着血气标本呢，你帮我拧开下门把拿一下呗？”", () => {
+      toast("东海医通 RTX · 周丽萍发来急讯（03:20）", "“陈医生，我人就在你值班室门外端着血气标本呢，你帮我拧开下门把拿一下呗？”（请于 3 分钟内查证至少 2 处非人异常证据！）", () => {
         S.selectedRtx = "dm_zhou";
         openApp("rtx");
       });
@@ -473,13 +560,16 @@
 
   function showCrisisBar() {
     $("dcb-title").textContent = "【物理警报 · 03:20】值班室门外读卡器滴响 · 门把手正在被拧动！";
-    $("dcb-sub").textContent = "有人正顶在急诊值班室门外敲门，并同步用“周丽萍”账号催你开门。建议先查证【门禁审计.exe】或拨打抢救室电话再做决定！";
+    $("dcb-sub").textContent = "有人顶在门外冒充周丽萍催你开门——请于 3 分钟倒计时归零前，至少查找并核实 2 处证明门外绝非人类的异常证据再拒绝开门！";
     $("btn-open-door").disabled = false;
     $("btn-hold-door").disabled = false;
     $("door-crisis-bar").classList.remove("hidden");
     document.body.classList.add("crisis-active");
+    updateCrisisHud();
+    startCrisisCountdown();
   }
   function hideCrisisBar() {
+    stopCrisisCountdown();
     $("door-crisis-bar").classList.add("hidden");
     document.body.classList.remove("crisis-active");
   }
@@ -500,7 +590,7 @@
       return;
     }
     if (S.act === 4) {
-      toast("03:20 门外危局尚未处置", "请先核验门外身份（查门禁日志/拨抢救室电话），再决定打开或维持反锁值班室门。");
+      toast("03:20 门外危局尚未处置", "请于 3 分钟倒计时归零前，在工作站中查找并核实至少 2 处证明门外不是人类的异常证据，再决定开门或维持反锁。");
       return;
     }
     if (S.act === 5) {
@@ -680,6 +770,12 @@
       delete S.unreadRtx[S.selectedRtx];
       saveState();
       renderDesktopIcons();
+    }
+    if (appId === "rtx" && S.act === 4 && S.selectedRtx === "dm_zhou") {
+      recordCrisisEvidence("rtx_ip", "东海医通 RTX 异常来源（物理断线端口 PORT-E304 / 10.7.17.99）");
+    }
+    if (appId === "access" && S.act === 4) {
+      recordCrisisEvidence("access_log", "门禁审计异常冲突（NUR-018 在抢救室未出却连续两次刷入304）");
     }
     if (!wasActive && appId === "bbs" && S.act >= 4 && !S.bbsCrisisRead) {
       S.bbsCrisisRead = true;
@@ -1748,6 +1844,9 @@
       saveState();
       renderDesktopIcons();
     }
+    if (rtxIsVisible && S.act === 4 && cur.id === "dm_zhou") {
+      recordCrisisEvidence("rtx_ip", "东海医通 RTX 异常来源（物理断线端口 PORT-E304 / 10.7.17.99）");
+    }
 
     const listHtml = chans.map((c) => {
       const u = S.unreadRtx[c.id] || 0;
@@ -2044,6 +2143,7 @@
           S.verifiedFakeZhou = true;
           saveState();
           toast("抢救室核验完成", "真实周丽萍正在抢救室护送抢救3床（#09-417）心梗病人上电梯！门外敲门者绝非本人！");
+          recordCrisisEvidence("phone_8120", "抢救室 8120 电话核验（真周丽萍正在抢救室未离开）");
           if (openWins.rtx) renderApp("rtx");
         } else {
           txt = line.textNormal;
@@ -2054,6 +2154,9 @@
         txt = line.textAct5;
       } else if (line.textCrisis && S.act === 4) {
         txt = line.textCrisis;
+        if (clean === "8304" || clean === "8102") {
+          recordCrisisEvidence("phone_crisis_wire", clean === "8304" ? "304室 8304 电话异常门把同步拧动声" : "本机 8102 自拨异常冷气耳语回声");
+        }
       } else if (line.textNormal && !txt) {
         txt = line.textNormal;
       }
@@ -2077,6 +2180,10 @@
   function renderAccess(body) {
     const logs = HOSP.ACCESS_LOGS_BASE.slice();
     if (S.act >= 4) logs.push(...HOSP.ACCESS_LOGS_CRISIS);
+    const accVisible = !!(openWins.access && !openWins.access.minimized && activeWin === "access");
+    if (accVisible && S.act === 4) {
+      recordCrisisEvidence("access_log", "门禁审计异常冲突（NUR-018 在抢救室未出却连续两次刷入304）");
+    }
     body.innerHTML = `
       <div class="access-wrap selectable">
         <div style="color:#7dd3fc;font-weight:bold;border-bottom:1px solid #334155;padding-bottom:6px;margin-bottom:8px;">
@@ -2386,6 +2493,9 @@
     const boards = EXTRAS.BBS_BOARDS || [];
     const allVisible = (EXTRAS.BBS_THREADS || []).filter((th) => !th.unlockAtAct || S.act >= th.unlockAtAct);
     const curThread = S.bbsThreadId ? allVisible.find((th) => th.id === S.bbsThreadId) : null;
+    if (bbsVisible && S.act === 4 && curThread && curThread.id === "t_crisis_304") {
+      recordCrisisEvidence("bbs_ghost", "白衣论坛 PORT-E304 物理断线端口异常置顶帖");
+    }
     const addr = curThread
       ? `http://10.7.12.8/bbs/viewthread.php?tid=${curThread.id}`
       : `http://10.7.12.8/bbs/forumdisplay.php?fid=${S.bbsBoard}`;
@@ -2550,13 +2660,16 @@
     endingRevealTimers = [];
   }
 
-  function triggerEnding(code, noteText = "") {
+  function triggerEnding(code, noteText = "", opts = {}) {
     const end = HOSP.ENDINGS[code];
     if (!end) return;
     clearEndingTimers();
     clearTransientTimers();
     stopMonitorAudio();
     AUD.setAmbientHum(0);
+
+    const endBody = (opts && opts.breached && end.breachBody) ? end.breachBody : end.body;
+    const endName = (opts && opts.breached && end.breachName) ? end.breachName : end.name;
 
     // Custom atmospheric music: soothing dawn relief for good endings, cold dread for bad endings, lonely minor for NE
     if (code === "TE" || code === "EX" || code === "GE") AUD.playEndingMusic("good");
@@ -2600,12 +2713,12 @@
     ov.innerHTML = `
       <div class="ending-stage selectable">
         <div class="ending-story-list">
-          ${end.body.map((p, idx) => `<p class="ending-para ending-reveal" data-end-step="p${idx}">${esc(p)}</p>`).join("")}
+          ${endBody.map((p, idx) => `<p class="ending-para ending-reveal" data-end-step="p${idx}">${esc(p)}</p>`).join("")}
         </div>
         ${photoHtml}
         <div class="ending-finale-box ending-reveal" data-end-step="finale">
           <div class="ending-tag ${end.tone}">ENDING · ${esc(end.code)}</div>
-          <div class="ending-title">${esc(end.name)}</div>
+          <div class="ending-title">${esc(endName)}</div>
           ${noteText ? `<div style="font-family:var(--font-sans);font-size:12.5px;color:#93c5fd;margin-bottom:10px;">${esc(noteText)}</div>` : ""}
         </div>
         ${receiptHtml}
@@ -2662,6 +2775,7 @@
       ov.classList.add("hidden");
       if (!skipRestoreAct4 && S.act === 4) {
         S.doorHeld = false;
+        S.crisisRemainingSec = CRISIS_TOTAL_SEC;
         saveState();
         showCrisisBar();
       }
@@ -2896,13 +3010,24 @@
     });
     $("btn-hold-door").addEventListener("click", () => {
       if (S.doorHeld) return;
+      const evCount = Array.isArray(S.crisisEvidences) ? S.crisisEvidences.length : 0;
+      if (evCount < CRISIS_MIN_EVIDENCE) {
+        AUD.playError();
+        $("dcb-sub").textContent = `⚠ 尚未核实足够证据（当前 ${evCount}/${CRISIS_MIN_EVIDENCE}）！不能仅凭直觉将门外自称“周丽萍”的同事拒之门外——请立即查找证明门外不是人类的异常证据！`;
+        toast(
+          `无法拒绝开门（已核实非人证据 ${evCount}/${CRISIS_MIN_EVIDENCE}）`,
+          `尚未找到足够依据把同事拒之门外！请立即在系统终端中排查异常，至少核实 2 处能够证明门外「不是人类」的证据后再点击拒绝开门！`
+        );
+        return;
+      }
+      stopCrisisCountdown();
       AUD.playPoliteKnocks();
       S.doorHeld = true;
       $("btn-open-door").disabled = true;
       $("btn-hold-door").disabled = true;
       saveState();
       if (openWins.rtx) renderApp("rtx");
-      $("dcb-title").textContent = "已死守反锁门锁 · 门外传来三声礼貌轻敲后归于死寂";
+      $("dcb-title").textContent = "已凭铁证死守反锁门锁 · 门外传来三声礼貌轻敲后归于死寂";
       const safeOrder = (S.orderChoice !== "wet_o2" && S.orderChoice !== "routine_sign");
       $("dcb-sub").textContent = safeOrder
         ? (S.valveClosed
