@@ -10,18 +10,33 @@
   const STORE_KEY = "dh_er2009_hardcore_v1";
 
   const APPS = [
-    { id: "his",      name: "HIS急诊工作站", icon: "🏥", w: 860, h: 560, x: 112, y: 20 },
-    { id: "pacs",     name: "PACS数字阅片",  icon: "🩻", w: 780, h: 530, x: 148, y: 34 },
-    { id: "monitor",  name: "304声谱与三测单",icon: "📈", w: 760, h: 550, x: 168, y: 24 },
-    { id: "oa",       name: "院内OA办公网",  icon: "🏛️", w: 800, h: 520, x: 132, y: 28 },
-    { id: "rtx",      name: "东海医通 RTX",  icon: "💬", w: 780, h: 530, x: 182, y: 36 },
-    { id: "phone",    name: "科室短号座机",  icon: "☎️", w: 660, h: 460, x: 210, y: 60 },
-    { id: "access",   name: "门禁审计.exe",  icon: "🪪", w: 680, h: 410, x: 196, y: 74 },
-    { id: "notebook", name: "急诊夜班交接本",icon: "📒", w: 660, h: 470, x: 164, y: 54 },
-    { id: "usb",      name: "可移动磁盘(E:)",icon: "💾", w: 670, h: 450, x: 224, y: 66 },
-    { id: "guide",    name: "2009临床指南",  icon: "📚", w: 820, h: 540, x: 146, y: 30 },
-    { id: "bbs",      name: "白衣心声论坛",  icon: "🌐", w: 840, h: 550, x: 162, y: 26 }
+    { id: "his",      name: "HIS急诊工作站", icon: "🏥", status: "HIS v3.4 已连接 10.7.12.10 · 急诊队列实时同步", w: 860, h: 560, x: 112, y: 18 },
+    { id: "pacs",     name: "PACS数字阅片",  icon: "🩻", status: "DICOM/DR 影像归档节点已就绪 · 12-bit 灰阶映射", w: 780, h: 530, x: 148, y: 28 },
+    { id: "monitor",  name: "304声谱与三测单",icon: "📈", status: "床旁遥测端口 COM3 · 采样率 44.1kHz", w: 760, h: 550, x: 168, y: 22 },
+    { id: "oa",       name: "院内OA办公网",  icon: "🏛️", status: "内网区域 · http://oa.dh1y.local", w: 800, h: 520, x: 132, y: 24 },
+    { id: "rtx",      name: "东海医通 RTX",  icon: "💬", status: "东海医通 RTX 2008 · 在线 (10.7.12.40)", w: 780, h: 530, x: 182, y: 30 },
+    { id: "phone",    name: "科室短号座机",  icon: "☎️", status: "程控交换机分机 8102 · 待机中", w: 660, h: 460, x: 210, y: 48 },
+    { id: "access",   name: "门禁审计.exe",  icon: "🪪", status: "老急诊楼东翼 IC 门禁主机 · 只读审计模式", w: 680, h: 410, x: 196, y: 62 },
+    { id: "notebook", name: "急诊夜班交接本",icon: "📒", status: "纸质交接本扫描归档 · 2009年11—12月", w: 660, h: 470, x: 164, y: 44 },
+    { id: "usb",      name: "可移动磁盘(E:)",icon: "💾", status: "KINGSTON (E:) · FAT32 · 可用 1.86 GB", w: 720, h: 460, x: 204, y: 54 },
+    { id: "guide",    name: "2009临床指南",  icon: "📚", status: "HTML Help (CHM) · 东一医务科 2009 离线版", w: 820, h: 540, x: 146, y: 26 },
+    { id: "bbs",      name: "白衣心声论坛",  icon: "🌐", status: "完成 · 本地 Intranet (Internet Explorer 6)", w: 840, h: 550, x: 162, y: 22 }
   ];
+
+  // 经典 Windows XP Luna 风格高识别度桌面矢量图标（零外部图片依赖，秒开）
+  const XP_DESK_SVGS = {
+    his: `<svg viewBox="0 0 48 48"><defs><linearGradient id="gHis" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8fbff"/><stop offset="100%" stop-color="#c9dcf5"/></linearGradient></defs><rect x="5" y="6" width="38" height="29" rx="3" fill="#4b6ea8" stroke="#16305e" stroke-width="2"/><rect x="8" y="9" width="32" height="23" rx="1.5" fill="url(#gHis)"/><rect x="21" y="13" width="6" height="15" rx="1" fill="#dc2626"/><rect x="16.5" y="17.5" width="15" height="6" rx="1" fill="#dc2626"/><rect x="19" y="35" width="10" height="5" fill="#7c8da6" stroke="#334155" stroke-width="1.4"/><rect x="12" y="39" width="24" height="4" rx="1.5" fill="#cbd5e1" stroke="#475569" stroke-width="1.4"/></svg>`,
+    pacs: `<svg viewBox="0 0 48 48"><rect x="6" y="5" width="36" height="38" rx="3" fill="#1e293b" stroke="#93c5fd" stroke-width="2"/><rect x="10" y="9" width="28" height="30" rx="1" fill="#09131f"/><ellipse cx="18.5" cy="24" rx="6.2" ry="10.5" fill="rgba(186,230,253,0.45)" stroke="#7dd3fc" stroke-width="1.3"/><ellipse cx="29.5" cy="24" rx="6.2" ry="10.5" fill="rgba(186,230,253,0.45)" stroke="#7dd3fc" stroke-width="1.3"/><line x1="24" y1="11" x2="24" y2="36" stroke="#e0f2fe" stroke-width="2.2"/><path d="M13 18h22M13 23h22M14 28h20" stroke="#bae6fd" stroke-width="1.1" opacity="0.7"/></svg>`,
+    monitor: `<svg viewBox="0 0 48 48"><rect x="4" y="8" width="40" height="30" rx="3.5" fill="#d6d2c4" stroke="#475569" stroke-width="2"/><rect x="8" y="12" width="32" height="20" rx="1.5" fill="#071e17" stroke="#1e293b" stroke-width="1.2"/><polyline points="9,24 16,24 19,16 23,30 27,20 30,24 39,24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linejoin="round"/><circle cx="36" cy="35" r="1.7" fill="#ef4444"/><rect x="12" y="38" width="24" height="4" rx="1.5" fill="#94a3b8"/></svg>`,
+    oa: `<svg viewBox="0 0 48 48"><path d="M4 13c0-2 1.5-3 3.5-3H19l4 4h18.5c2 0 3.5 1.2 3.5 3v21c0 2-1.5 3.5-3.5 3.5h-34C5.5 41.5 4 40 4 38Z" fill="#f5c542" stroke="#9a6700" stroke-width="1.8"/><rect x="8" y="18" width="32" height="20" rx="1.5" fill="#fffdf5" stroke="#b45309" stroke-width="1.2"/><line x1="12" y1="23" x2="36" y2="23" stroke="#dc2626" stroke-width="2.2"/><line x1="12" y1="28" x2="34" y2="28" stroke="#64748b" stroke-width="1.8"/><line x1="12" y1="33" x2="28" y2="33" stroke="#64748b" stroke-width="1.8"/></svg>`,
+    rtx: `<svg viewBox="0 0 48 48"><defs><linearGradient id="gRtx" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#60a5fa"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><path d="M6 10c0-3 2.5-5 5.5-5h25c3 0 5.5 2 5.5 5v18c0 3-2.5 5-5.5 5H21l-9 8v-8h-.5C8.5 33 6 31 6 28Z" fill="url(#gRtx)" stroke="#0f294a" stroke-width="1.8"/><circle cx="17" cy="19" r="2.7" fill="#fff"/><circle cx="24" cy="19" r="2.7" fill="#fff"/><circle cx="31" cy="19" r="2.7" fill="#fff"/></svg>`,
+    phone: `<svg viewBox="0 0 48 48"><rect x="8" y="12" width="32" height="30" rx="4" fill="#e5e0cf" stroke="#52525b" stroke-width="2"/><rect x="13" y="16" width="22" height="8" rx="1.5" fill="#1e3a2f" stroke="#475569" stroke-width="1.2"/><rect x="14" y="27" width="4.5" height="3.5" rx="0.8" fill="#64748b"/><rect x="21.8" y="27" width="4.5" height="3.5" rx="0.8" fill="#64748b"/><rect x="29.5" y="27" width="4.5" height="3.5" rx="0.8" fill="#64748b"/><rect x="14" y="33" width="4.5" height="3.5" rx="0.8" fill="#64748b"/><rect x="21.8" y="33" width="4.5" height="3.5" rx="0.8" fill="#64748b"/><rect x="29.5" y="33" width="4.5" height="3.5" rx="0.8" fill="#16a34a"/><path d="M6 12c0-4 6-6 18-6s18 2 18 6v4h-7v-3c0-1.5-4.5-2.5-11-2.5S13 11.5 13 13v3H6Z" fill="#d4cfc0" stroke="#3f3f46" stroke-width="1.8"/></svg>`,
+    access: `<svg viewBox="0 0 48 48"><rect x="6" y="9" width="36" height="30" rx="3.5" fill="#f8fafc" stroke="#1e3a8a" stroke-width="2"/><rect x="6" y="9" width="36" height="8" rx="2" fill="#2563eb"/><rect x="10" y="21" width="10" height="12" rx="1.5" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.2"/><line x1="24" y1="23" x2="37" y2="23" stroke="#334155" stroke-width="2.2"/><line x1="24" y1="28" x2="35" y2="28" stroke="#64748b" stroke-width="1.8"/><circle cx="36" cy="34" r="2.8" fill="#22c55e" stroke="#14532d" stroke-width="1"/></svg>`,
+    notebook: `<svg viewBox="0 0 48 48"><rect x="10" y="5" width="30" height="38" rx="2.5" fill="#fef3c7" stroke="#92400e" stroke-width="2"/><rect x="10" y="5" width="6" height="38" fill="#b45309"/><line x1="20" y1="14" x2="35" y2="14" stroke="#92400e" stroke-width="1.8"/><line x1="20" y1="21" x2="35" y2="21" stroke="#b45309" stroke-width="1.5"/><line x1="20" y1="28" x2="35" y2="28" stroke="#b45309" stroke-width="1.5"/><line x1="20" y1="35" x2="31" y2="35" stroke="#b45309" stroke-width="1.5"/><circle cx="10" cy="12" r="2" fill="#e2e8f0" stroke="#475569" stroke-width="1.2"/><circle cx="10" cy="24" r="2" fill="#e2e8f0" stroke="#475569" stroke-width="1.2"/><circle cx="10" cy="36" r="2" fill="#e2e8f0" stroke="#475569" stroke-width="1.2"/></svg>`,
+    usb: `<svg viewBox="0 0 48 48"><rect x="14" y="6" width="20" height="12" rx="1.5" fill="#e2e8f0" stroke="#475569" stroke-width="1.8"/><rect x="18" y="9.5" width="4" height="4.5" fill="#475569"/><rect x="26" y="9.5" width="4" height="4.5" fill="#475569"/><rect x="11" y="18" width="26" height="24" rx="4" fill="#2563eb" stroke="#0f294a" stroke-width="2"/><rect x="15" y="23" width="18" height="13" rx="2" fill="#dbeafe"/><text x="24" y="33" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a" font-family="Tahoma,sans-serif">E:</text></svg>`,
+    guide: `<svg viewBox="0 0 48 48"><path d="M9 9c0-2.5 2-4 5-4h24v35H14c-3 0-5 1-5 3Z" fill="#facc15" stroke="#854d0e" stroke-width="2"/><path d="M9 39c0-2 2-3 5-3h24v7H14c-3 0-5-1.2-5-4Z" fill="#fef9c3" stroke="#854d0e" stroke-width="1.8"/><circle cx="25" cy="20" r="9.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.6"/><text x="25" y="25" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffffff" font-family="Tahoma,sans-serif">?</text></svg>`,
+    bbs: `<svg viewBox="0 0 48 48"><defs><linearGradient id="gIe" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs><circle cx="24" cy="24" r="17" fill="url(#gIe)" stroke="#0f294a" stroke-width="1.8"/><ellipse cx="24" cy="24" rx="22" ry="8" transform="rotate(-24 24 24)" fill="none" stroke="#facc15" stroke-width="3.2"/><text x="24" y="31" text-anchor="middle" font-size="25" font-weight="bold" fill="#ffffff" font-family="Georgia,serif">e</text></svg>`
+  };
 
   const ACT_TIMES = { 1: "02:14", 2: "02:35", 3: "02:55", 4: "03:20", 5: "04:15" };
   const ACT_NAMES = { 1: "第一幕", 2: "第二幕", 3: "第三幕", 4: "第四幕·危机", 5: "第五幕·鉴证" };
@@ -190,10 +205,16 @@
     const stack = $("toast-stack");
     const div = document.createElement("div");
     div.className = "toast-card";
-    div.innerHTML = `<div class="toast-title">${esc(title)}</div><div class="toast-body">${esc(body)}</div>`;
-    div.addEventListener("click", () => {
+    div.innerHTML = `
+      <div class="toast-head">
+        <span class="toast-info-ico">i</span>
+        <span class="toast-title">${esc(title)}</span>
+        <span class="toast-x" title="关闭">×</span>
+      </div>
+      <div class="toast-body">${esc(body)}</div>`;
+    div.addEventListener("click", (e) => {
       div.remove();
-      if (onClick) onClick();
+      if (!e.target.closest(".toast-x") && onClick) onClick();
     });
     stack.appendChild(div);
     setTimeout(() => { if (div.parentNode) div.remove(); }, 7500);
@@ -242,6 +263,20 @@
         $("lock-msg").textContent = "工号密码错误，请核对显示器右下边框便利贴。";
       }
     });
+    const hintBtn = $("lock-hint-btn");
+    if (hintBtn) {
+      hintBtn.addEventListener("click", () => {
+        AUD.playClick();
+        $("lock-msg").textContent = "密码提示：请查看右下角黄色值班便利贴（陈明工号 090312）。";
+      });
+    }
+    const pwrBtn = $("lock-shutdown-btn");
+    if (pwrBtn) {
+      pwrBtn.addEventListener("click", () => {
+        AUD.playError();
+        $("lock-msg").textContent = "夜间急诊临床终端处于值守锁定策略，禁止在未交班前关闭计算机。";
+      });
+    }
   }
 
   function enterDesktop(silent) {
@@ -269,25 +304,33 @@
       if (a.id === "rtx" && rtxBadge > 0) badge = `<span class="desk-icon-badge">${rtxBadge}</span>`;
       if (a.id === "access" && S.act >= 4) badge = `<span class="desk-icon-badge">!</span>`;
       if (a.id === "bbs" && S.act >= 4 && !S.bbsCrisisRead) badge = `<span class="desk-icon-badge">!</span>`;
+      const svg = XP_DESK_SVGS[a.id] || a.icon;
       return `<div class="desk-icon" data-app="${a.id}" tabindex="0">
-        <div class="desk-icon-pic">${a.icon}${badge}</div>
+        <div class="desk-icon-pic">${svg}${badge}</div>
         <div class="desk-icon-lbl">${esc(a.name)}</div>
       </div>`;
     }).join("");
     box.querySelectorAll(".desk-icon").forEach((el) => {
-      el.addEventListener("click", () => { AUD.playClick(); openApp(el.dataset.app); });
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        box.querySelectorAll(".desk-icon.selected").forEach((x) => x.classList.remove("selected"));
+        el.classList.add("selected");
+        AUD.playClick();
+        openApp(el.dataset.app);
+      });
     });
   }
 
   function renderStartMenuApps() {
     const col = $("start-app-list");
     col.innerHTML = APPS.map((a) =>
-      `<button class="start-app-item" data-app="${a.id}" type="button"><span>${a.icon}</span><span>${esc(a.name)}</span></button>`
+      `<button class="start-app-item" data-app="${a.id}" type="button"><span class="start-app-ico">${XP_DESK_SVGS[a.id] || a.icon}</span><span>${esc(a.name)}</span></button>`
     ).join("");
     col.querySelectorAll(".start-app-item").forEach((b) => {
       b.addEventListener("click", () => {
         AUD.playClick();
         $("start-menu").classList.add("hidden");
+        $("btn-start").classList.remove("open");
         openApp(b.dataset.app);
       });
     });
@@ -462,8 +505,9 @@
     win.className = "xp-window";
     win.dataset.app = appId;
     const vw = window.innerWidth;
-    const topOff = document.body.classList.contains("crisis-active") ? (vw <= 820 ? 136 : 64) : 0;
-    const vh = window.innerHeight - 40 - topOff;
+    const isCompactViewport = vw <= 940 || window.innerHeight <= 540;
+    const topOff = document.body.classList.contains("crisis-active") ? (vw <= 760 && window.innerHeight > 540 ? 132 : 48) : 0;
+    const vh = window.innerHeight - 36 - topOff;
     const w = Math.min(spec.w, vw - 16);
     const h = Math.min(spec.h, vh - 16);
     const x = Math.max(6, Math.min(spec.x + Object.keys(openWins).length * 14, vw - w - 8));
@@ -473,21 +517,29 @@
     win.style.width = w + "px";
     win.style.height = h + "px";
     win.style.zIndex = ++zTop;
+    if (isCompactViewport) win.classList.add("maximized");
 
     win.innerHTML = `
       <div class="xp-titlebar">
-        <div class="xp-tb-title"><span>${spec.icon}</span><span>${esc(spec.name)}</span></div>
+        <div class="xp-tb-title"><span class="xp-tb-ico">${XP_DESK_SVGS[appId] || spec.icon}</span><span>${esc(spec.name)}</span></div>
         <div class="xp-tb-controls">
-          <button class="xp-tb-btn btn-min" type="button" title="最小化到任务栏">—</button>
+          <button class="xp-tb-btn btn-min" type="button" title="最小化">_</button>
           <button class="xp-tb-btn btn-max" type="button" title="最大化/还原">□</button>
           <button class="xp-close-x btn-close" type="button" title="关闭">×</button>
         </div>
       </div>
+      <div class="xp-menubar" aria-hidden="true">
+        <span>文件(<u>F</u>)</span><span>编辑(<u>E</u>)</span><span>查看(<u>V</u>)</span><span>工具(<u>T</u>)</span><span>帮助(<u>H</u>)</span>
+      </div>
       <div class="xp-win-body" id="win-body-${appId}"></div>
+      <div class="xp-statusbar" aria-hidden="true">
+        <span>${esc(spec.status || "就绪")}</span>
+        <span class="xp-sb-right">东海一院内网 · 10.7.12.40</span>
+      </div>
     `;
     $("window-layer").appendChild(win);
 
-    openWins[appId] = { el: win, spec, max: false, minimized: false };
+    openWins[appId] = { el: win, spec, max: isCompactViewport, minimized: false };
     win.addEventListener("mousedown", () => focusWindow(appId));
     win.querySelector(".btn-min").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -499,12 +551,20 @@
       AUD.playClick();
       closeApp(appId);
     });
-    win.querySelector(".btn-max").addEventListener("click", (e) => {
-      e.stopPropagation();
+    const toggleMax = () => {
       AUD.playClick();
       win.classList.toggle("maximized");
+      if (openWins[appId]) openWins[appId].max = win.classList.contains("maximized");
       if (appId === "pacs") setTimeout(drawPacsCanvas, 30);
       if (appId === "monitor") setTimeout(drawMonitorVisuals, 30);
+    };
+    win.querySelector(".btn-max").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleMax();
+    });
+    win.querySelector(".xp-titlebar").addEventListener("dblclick", (e) => {
+      if (e.target.closest("button")) return;
+      toggleMax();
     });
     makeDraggable(win, win.querySelector(".xp-titlebar"));
     focusWindow(appId);
@@ -1984,43 +2044,65 @@
     } else if (S.usbSelected === "l2" && S.usbLayer2Unlocked) readerText = U.layer2.content;
 
     body.innerHTML = `
-      <div class="usb-wrap">
-        <div style="font-size:12px;color:#475569;margin-bottom:10px;">位置：<b>可移动磁盘 (E:\\)</b> — 陈明私人金士顿 2GB U盘</div>
-        <div class="usb-grid">
-          <div class="usb-item" id="usb-pub">
-            <div style="font-size:20px;">📄</div>
-            <div style="font-weight:bold;font-size:12px;">${esc(U.publicNote.name)}</div>
-            <div style="font-size:11px;color:#64748b;">未加密记事本</div>
-          </div>
-          <div class="usb-item" id="usb-l1">
-            <div style="font-size:20px;">${S.usbLayer1Unlocked ? "📂" : "🔐"}</div>
-            <div style="font-weight:bold;font-size:12px;">${esc(U.layer1.name)}</div>
-            <div style="font-size:11px;color:${S.usbLayer1Unlocked ? "#15803d" : "#b91c1c"};">${S.usbLayer1Unlocked ? "已解压（2份档案）" : "WinRAR 加密压缩包"}</div>
-          </div>
-          <div class="usb-item" id="usb-l2">
-            <div style="font-size:20px;">${S.usbLayer2Unlocked ? "📑" : "🔒"}</div>
-            <div style="font-weight:bold;font-size:12px;">${esc(U.layer2.name)}</div>
-            <div style="font-size:11px;color:${S.usbLayer2Unlocked ? "#15803d" : "#b91c1c"};">${S.usbLayer2Unlocked ? "已解密私记" : "隐藏二级加密备忘"}</div>
-          </div>
-        </div>
-        ${S.usbLayer1Unlocked ? `
-          <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-            <button class="xp-btn ${S.usbSelected === "l1_a" ? "primary" : ""}" id="usb-f1a" type="button">📄 1999人事调动通知书.doc</button>
-            <button class="xp-btn ${S.usbSelected === "l1_b" ? "primary" : ""}" id="usb-f1b" type="button">📄 白大褂内衬抄录备忘.txt</button>
-            ${S.usbLayer2Unlocked ? `<button class="xp-btn ${S.usbSelected === "l2" ? "primary" : ""}" id="usb-f2" type="button">📑 1999急救失误复盘.enc</button>` : ""}
-          </div>` : ""}
-        <div class="usb-reader selectable">${esc(readerText || "点击上方文件查看内容，加密压缩包需输入正确口令解压。")}</div>
-        ${readerAtt ? `
-          <div class="emr-attach-grid" style="margin-top:10px;">
-            <div class="emr-attach-card" id="usb-att-card" title="点击全屏查看高清原件">
-              <img class="emr-attach-thumb" src="${esc(imgUrl(readerAtt.src))}" alt="${esc(readerAtt.title)}" loading="lazy" decoding="async" />
-              <div class="emr-attach-info">
-                <div class="emr-attach-title">📎 ${esc(readerAtt.title)}</div>
-                <div class="emr-attach-cap">${esc(readerAtt.caption)}</div>
-                <div class="emr-attach-hint">🔍 点击全屏放大查看扫描/实拍原件</div>
-              </div>
+      <div class="usb-explorer">
+        <aside class="xp-taskpane" aria-hidden="true">
+          <div class="xp-tp-card">
+            <div class="xp-tp-head">文件和文件夹任务</div>
+            <div class="xp-tp-body">
+              <div>• 查看可移动存储内容</div>
+              <div>• 核验加密卷宗属性</div>
+              <div>• 安全删除硬件</div>
             </div>
-          </div>` : ""}
+          </div>
+          <div class="xp-tp-card">
+            <div class="xp-tp-head">详细信息</div>
+            <div class="xp-tp-body">
+              <b>可移动磁盘 (E:)</b><br/>
+              卷标：KINGSTON<br/>
+              文件系统：FAT32<br/>
+              可用空间：1.86 GB<br/>
+              总大小：1.91 GB
+            </div>
+          </div>
+        </aside>
+        <div class="usb-wrap">
+          <div class="usb-addr-bar"><span>地址(<u>D</u>)</span><div class="usb-addr-box">E:\\</div></div>
+          <div class="usb-grid">
+            <div class="usb-item" id="usb-pub">
+              <div style="font-size:20px;">📄</div>
+              <div style="font-weight:bold;font-size:12px;">${esc(U.publicNote.name)}</div>
+              <div style="font-size:11px;color:#64748b;">未加密记事本</div>
+            </div>
+            <div class="usb-item" id="usb-l1">
+              <div style="font-size:20px;">${S.usbLayer1Unlocked ? "📂" : "🔐"}</div>
+              <div style="font-weight:bold;font-size:12px;">${esc(U.layer1.name)}</div>
+              <div style="font-size:11px;color:${S.usbLayer1Unlocked ? "#15803d" : "#b91c1c"};">${S.usbLayer1Unlocked ? "已解压（2份档案）" : "WinRAR 加密压缩包"}</div>
+            </div>
+            <div class="usb-item" id="usb-l2">
+              <div style="font-size:20px;">${S.usbLayer2Unlocked ? "📑" : "🔒"}</div>
+              <div style="font-weight:bold;font-size:12px;">${esc(U.layer2.name)}</div>
+              <div style="font-size:11px;color:${S.usbLayer2Unlocked ? "#15803d" : "#b91c1c"};">${S.usbLayer2Unlocked ? "已解密私记" : "隐藏二级加密备忘"}</div>
+            </div>
+          </div>
+          ${S.usbLayer1Unlocked ? `
+            <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+              <button class="xp-btn ${S.usbSelected === "l1_a" ? "primary" : ""}" id="usb-f1a" type="button">📄 1999人事调动通知书.doc</button>
+              <button class="xp-btn ${S.usbSelected === "l1_b" ? "primary" : ""}" id="usb-f1b" type="button">📄 白大褂内衬抄录备忘.txt</button>
+              ${S.usbLayer2Unlocked ? `<button class="xp-btn ${S.usbSelected === "l2" ? "primary" : ""}" id="usb-f2" type="button">📑 1999急救失误复盘.enc</button>` : ""}
+            </div>` : ""}
+          <div class="usb-reader selectable">${esc(readerText || "点击上方文件查看内容，加密压缩包需输入正确口令解压。")}</div>
+          ${readerAtt ? `
+            <div class="emr-attach-grid" style="margin-top:10px;">
+              <div class="emr-attach-card" id="usb-att-card" title="点击全屏查看高清原件">
+                <img class="emr-attach-thumb" src="${esc(imgUrl(readerAtt.src))}" alt="${esc(readerAtt.title)}" loading="lazy" decoding="async" />
+                <div class="emr-attach-info">
+                  <div class="emr-attach-title">📎 ${esc(readerAtt.title)}</div>
+                  <div class="emr-attach-cap">${esc(readerAtt.caption)}</div>
+                  <div class="emr-attach-hint">🔍 点击全屏放大查看扫描/实拍原件</div>
+                </div>
+              </div>
+            </div>` : ""}
+        </div>
       </div>`;
 
     const usbAttEl = body.querySelector("#usb-att-card");
@@ -2520,11 +2602,17 @@
     $("btn-start").addEventListener("click", (e) => {
       e.stopPropagation();
       AUD.playClick();
-      $("start-menu").classList.toggle("hidden");
+      const sm = $("start-menu");
+      sm.classList.toggle("hidden");
+      $("btn-start").classList.toggle("open", !sm.classList.contains("hidden"));
     });
     document.addEventListener("click", (e) => {
       if (!e.target.closest("#start-menu") && !e.target.closest("#btn-start")) {
         $("start-menu").classList.add("hidden");
+        $("btn-start").classList.remove("open");
+      }
+      if (!e.target.closest(".desk-icon")) {
+        document.querySelectorAll(".desk-icon.selected").forEach((x) => x.classList.remove("selected"));
       }
     });
     $("tray-audio").addEventListener("click", () => {
@@ -2532,11 +2620,12 @@
       $("tray-audio").textContent = m ? "🔇" : "🔊";
     });
     $("tray-advance").addEventListener("click", handleManualAdvance);
-    $("start-btn-advance").addEventListener("click", () => { $("start-menu").classList.add("hidden"); handleManualAdvance(); });
-    $("start-btn-endings").addEventListener("click", () => { $("start-menu").classList.add("hidden"); openArchiveModal(); });
-    $("start-btn-snap").addEventListener("click", () => { $("start-menu").classList.add("hidden"); rollbackSnapshot(); });
+    $("start-btn-advance").addEventListener("click", () => { $("start-menu").classList.add("hidden"); $("btn-start").classList.remove("open"); handleManualAdvance(); });
+    $("start-btn-endings").addEventListener("click", () => { $("start-menu").classList.add("hidden"); $("btn-start").classList.remove("open"); openArchiveModal(); });
+    $("start-btn-snap").addEventListener("click", () => { $("start-menu").classList.add("hidden"); $("btn-start").classList.remove("open"); rollbackSnapshot(); });
     $("start-btn-lock").addEventListener("click", () => {
       $("start-menu").classList.add("hidden");
+      $("btn-start").classList.remove("open");
       $("os-desktop").classList.add("hidden");
       const lcd = $("lock-clock-date");
       if (lcd) lcd.textContent = `2009年12月3日 星期四 · ${ACT_TIMES[S.act] || "02:14"}`;
@@ -2545,9 +2634,10 @@
     });
     $("start-btn-reset").addEventListener("click", () => {
       $("start-menu").classList.add("hidden");
-      openDialog("确认重置进度", "确定清空当前夜班进度并重新开机吗？（已解锁的多结局图鉴将会保留）", [
+      $("btn-start").classList.remove("open");
+      openDialog("重新启动工作站", "确定清空当前夜班进度并重新开机吗？（已解锁的多结局图鉴将会保留）", [
         { label: "取消", cls: "" },
-        { label: "确认重置", cls: "danger", fn: resetGame }
+        { label: "确认重启", cls: "danger", fn: resetGame }
       ]);
     });
     $("archive-modal-close").addEventListener("click", () => $("archive-modal").classList.add("hidden"));
@@ -2607,7 +2697,17 @@
       lbState.dragging = false;
       applyLbTransform(false);
     });
+    let pinchDist0 = 0;
+    let pinchScale0 = 1;
     $("lb-view").addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        lbState.dragging = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchDist0 = Math.hypot(dx, dy) || 1;
+        pinchScale0 = lbState.scale;
+        return;
+      }
       if (e.touches.length !== 1 || lbState.scale <= 1) return;
       lbState.dragging = true;
       lbState.startX = e.touches[0].clientX;
@@ -2617,6 +2717,15 @@
       applyLbTransform(true);
     }, { passive: true });
     $("lb-view").addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && pinchDist0 > 0) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        lbState.scale = Math.max(1, Math.min(4, pinchScale0 * (dist / pinchDist0)));
+        applyLbTransform(true);
+        return;
+      }
       if (!lbState.dragging || e.touches.length !== 1) return;
       e.preventDefault();
       lbState.x = lbState.origX + (e.touches[0].clientX - lbState.startX);
@@ -2624,10 +2733,23 @@
       applyLbTransform(true);
     }, { passive: false });
     window.addEventListener("touchend", () => {
+      pinchDist0 = 0;
       if (!lbState.dragging) return;
       lbState.dragging = false;
       applyLbTransform(false);
     });
+    const handleViewportResize = () => {
+      const compact = window.innerWidth <= 940 || window.innerHeight <= 540;
+      Object.keys(openWins).forEach((id) => {
+        const w = openWins[id];
+        if (!w) return;
+        if (compact) w.el.classList.add("maximized");
+        else if (!w.max) w.el.classList.remove("maximized");
+      });
+      if (openWins.pacs && !openWins.pacs.minimized) setTimeout(drawPacsCanvas, 40);
+    };
+    window.addEventListener("resize", handleViewportResize);
+    window.addEventListener("orientationchange", () => setTimeout(handleViewportResize, 120));
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !$("img-lightbox").classList.contains("hidden")) closeLightbox();
     });
