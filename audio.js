@@ -279,7 +279,7 @@
       humGain.gain.value = 0.0001;
       humOsc.connect(lp);
       lp.connect(humGain);
-      humGain.connect(c.destination);
+      humGain.connect(getOut(c));
       humOsc.start();
     }
     humGain.gain.setTargetAtTime(Math.min(0.042, level), c.currentTime, 0.6);
@@ -331,7 +331,7 @@
     hum50.connect(humG);
     hum100.connect(humG);
     humG.connect(masterG);
-    masterG.connect(c.destination);
+    masterG.connect(getOut(c));
 
     noiseSrc.start();
     hum50.start();
@@ -397,7 +397,7 @@
     const master = c.createGain();
     master.gain.setValueAtTime(0.0001, c.currentTime);
     master.gain.linearRampToValueAtTime(0.85, c.currentTime + 1.4);
-    master.connect(c.destination);
+    master.connect(getOut(c));
 
     const state = { master, nodes: [], timers: [], timer: null };
     endMusicState = state;
@@ -468,8 +468,9 @@
     };
 
     if (mood === "good") {
-      const runCycle = () => {
+      const runCycle = (isInit) => {
         if (muted || endMusicState !== state) return;
+        if (!isInit && (document.visibilityState !== "visible" || c.state !== "running")) return;
         playPadChord([130.81, 196.00, 246.94, 293.66], 4.8, 0.036, 0.0, 900);
         playPadChord([174.61, 220.00, 261.63, 329.63], 4.8, 0.036, 4.4, 900);
         playPadChord([110.00, 164.81, 246.94, 261.63], 4.8, 0.034, 8.8, 860);
@@ -492,8 +493,8 @@
         ];
         melody.forEach(([f, d, v, dl]) => playFeltNote(f, d, v, dl, 1650));
       };
-      runCycle();
-      state.timer = setInterval(runCycle, 17600);
+      runCycle(true);
+      state.timer = setInterval(() => runCycle(false), 17600);
     } else if (mood === "bad") {
       const o50 = c.createOscillator();
       const o55 = c.createOscillator();
@@ -510,8 +511,9 @@
       o50.start(); o55.start(); o77.start();
       state.nodes.push(o50, o55, o77);
 
-      const runBadCycle = () => {
+      const runBadCycle = (isInit) => {
         if (muted || endMusicState !== state) return;
+        if (!isInit && (document.visibilityState !== "visible" || c.state !== "running")) return;
         playPadChord([220.00, 233.08, 311.13], 6.4, 0.026, 0.4, 520);
         playPadChord([146.83, 155.56, 207.65], 6.8, 0.028, 6.8, 460);
         playFeltNote(73.42, 4.5, 0.082, 0.8, 420);
@@ -520,11 +522,12 @@
         playFeltNote(73.42, 5.2, 0.075, 11.2, 380);
         playPadChord([698.46], 2.6, 0.011, 9.2, 900);
       };
-      runBadCycle();
-      state.timer = setInterval(runBadCycle, 14000);
+      runBadCycle(true);
+      state.timer = setInterval(() => runBadCycle(false), 14000);
     } else {
-      const runNeutralCycle = () => {
+      const runNeutralCycle = (isInit) => {
         if (muted || endMusicState !== state) return;
+        if (!isInit && (document.visibilityState !== "visible" || c.state !== "running")) return;
         playPadChord([146.83, 220.00, 293.66], 6.5, 0.024, 0.0, 620);
         playPadChord([130.81, 196.00, 261.63], 6.5, 0.022, 6.5, 580);
         const notes = [
@@ -537,8 +540,8 @@
         ];
         notes.forEach(([f, d, v, dl]) => playFeltNote(f, d, v, dl, 1050));
       };
-      runNeutralCycle();
-      state.timer = setInterval(runNeutralCycle, 14500);
+      runNeutralCycle(true);
+      state.timer = setInterval(() => runNeutralCycle(false), 14500);
     }
   }
 

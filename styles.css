@@ -339,7 +339,7 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
   color: #e5ecfc;
 }
 .xp-window.inactive .xp-tb-btn, .xp-window.inactive .xp-close-x { opacity: 0.72; }
-.xp-window.minimized { display: none !important; }
+.xp-window.minimized { visibility: hidden !important; pointer-events: none !important; opacity: 0 !important; z-index: -1 !important; }
 .xp-window.maximized {
   left: 0 !important; top: 0 !important;
   width: 100% !important; height: 100% !important;
@@ -350,7 +350,7 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
   background: linear-gradient(180deg, #3d95ff 0%, #0965f3 9%, #0055ea 42%, #0046cf 85%, #003cb6 94%, #0054e3 100%);
   color: #ffffff; font-weight: bold; font-size: 12.5px; font-family: var(--font-ui);
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  cursor: move; text-shadow: 1px 1px 1px rgba(0, 20, 82, 0.85);
+  cursor: move; touch-action: none; text-shadow: 1px 1px 1px rgba(0, 20, 82, 0.85);
 }
 .xp-tb-title { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xp-tb-ico { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -1152,7 +1152,7 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
   .xp-login-top { height: 54px; padding: 0 14px; }
   .xp-login-host { display: none; }
   .xp-wm-win { font-size: 19px; }
-  .xp-login-mid { flex-direction: column; gap: 14px; padding: 14px; }
+  .xp-login-mid { flex-direction: column; justify-content: flex-start; gap: 14px; padding: 14px; }
   .xp-login-left { text-align: center; }
   .xp-login-divider { display: none; }
   .sticky-note-bezel { position: static; margin: 0 auto 8px; transform: none; }
@@ -1220,15 +1220,15 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
   .xp-wm-win { font-size: 17px; }
   .xp-wm-pro { font-size: 11px; }
   .xp-login-host { font-size: 10.8px; }
-  .xp-login-mid { flex-direction: row; gap: 12px; padding: 6px 168px 6px max(10px, env(safe-area-inset-left)); align-items: center; justify-content: center; }
-  .xp-login-left { max-width: 158px; text-align: right; flex-shrink: 0; }
+  .xp-login-mid { flex-direction: row; gap: 10px; padding: 6px 154px 6px max(8px, env(safe-area-inset-left)); align-items: center; justify-content: center; overflow-x: hidden; }
+  .xp-login-left { max-width: 142px; text-align: right; flex-shrink: 1; min-width: 0; }
   .xp-hosp-seal { width: 30px; height: 30px; font-size: 18px; margin-bottom: 3px; }
   .xp-hosp-name { font-size: 14px; }
   .xp-hosp-sub { font-size: 9.8px; }
   .xp-hosp-date { font-size: 10px; margin-top: 3px; }
   .xp-hosp-tip { display: none; }
   .xp-login-divider { display: block; height: 126px; }
-  .xp-login-right { width: 244px; flex-shrink: 0; }
+  .xp-login-right { width: min(232px, 100%); flex-shrink: 1; min-width: 0; }
   .xp-user-card { padding: 8px 10px; gap: 8px; }
   .xp-user-ava { width: 36px; height: 36px; font-size: 16px; }
   .xp-user-name { font-size: 12.2px; }
@@ -1238,7 +1238,7 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
   .xp-lock-msg { font-size: 10.2px; margin-top: 3px; min-height: 14px; }
   .sticky-note-bezel {
     position: absolute; right: max(8px, env(safe-area-inset-right)); bottom: 38px;
-    transform: rotate(-1.2deg); width: 150px; padding: 6px 8px 5px;
+    transform: rotate(-1.2deg); width: 140px; padding: 6px 8px 5px;
   }
   .sticky-title { font-size: 11.5px; margin-bottom: 3px; }
   .sticky-line { font-size: 10.8px; line-height: 1.45; }
@@ -1515,7 +1515,7 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
 }
 .ex-page-img { width: 100%; display: block; object-fit: contain; max-height: 430px; }
 .ex-corner-btn {
-  position: absolute; right: 0; bottom: 0; width: 108px; height: 84px;
+  position: absolute; right: 0; bottom: 0; width: 176px; height: 86px;
   border: none; padding: 0; cursor: pointer; background: transparent;
   display: flex; align-items: flex-end; justify-content: flex-end;
 }
@@ -1751,10 +1751,10 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
   color: #78350f; border-color: #92400e; background: rgba(254, 243, 199, 0.45);
 }
 .cork-empty-banner {
-  position: absolute; left: 50%; top: 74%; transform: translate(-50%, -50%); z-index: 6;
-  max-width: 440px; padding: 10px 16px; text-align: center;
+  position: absolute; left: 50%; top: 79%; transform: translate(-50%, -50%); z-index: 6;
+  max-width: 440px; padding: 8px 14px; text-align: center;
   background: rgba(20, 12, 6, 0.68); border: 1px dashed rgba(217, 179, 120, 0.5);
-  border-radius: 4px; color: #ead9b7; font-size: 12px; line-height: 1.65;
+  border-radius: 4px; color: #ead9b7; font-size: 12px; line-height: 1.6;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
 }
 .cork-card.is-new {
@@ -1796,6 +1796,16 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
   width: 100%; height: 100%; object-fit: cover; display: block;
   filter: sepia(0.14) contrast(1.06) brightness(0.95);
   transition: transform 0.25s ease, filter 0.2s ease;
+}
+.cork-photo-doc {
+  width: 100%; height: 100%; padding: 16px 7px 6px;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+  background: linear-gradient(155deg, #f3e6c6 0%, #dec794 100%); color: #3a2610;
+  font-size: 10px; line-height: 1.35; font-weight: bold;
+}
+.cork-photo-doc-stamp {
+  margin-top: 3px; padding: 0 4px; font-family: var(--font-mono); font-size: 8.5px;
+  color: #991b1b; border: 1px solid #991b1b; border-radius: 2px;
 }
 .cork-card:hover .cork-photo-box img { transform: scale(1.05); filter: sepia(0.04) contrast(1.08) brightness(1.02); }
 .cork-code-tag {
@@ -1958,7 +1968,7 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
   background: #e2cfa2; border-top: 1px solid #a88a55;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 940px), (max-height: 540px) {
   .wall-quick-strip { display: flex; }
   .wall-tb-hint { display: none; }
 }

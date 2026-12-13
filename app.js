@@ -1,6 +1,6 @@
 /* ==========================================================================
    《东海理工学院异常档案 · 急诊夜班2009》主交互逻辑引擎 (app.js)
-   Windows XP Professional 临床终端 · 11大交互应用 · 5幕演进 · 7大结局 · 零外链纯原生
+   Windows XP Professional 临床终端 · 13大交互应用 · 5幕演进 · 7大结局 · 零外链纯原生
    ========================================================================== */
 (function () {
   const EMR = window.ER_DATA_EMR;
@@ -119,6 +119,8 @@
       legacyColdPulseDone: false,
       exPageFlipped: false,
       qinConnected: false,
+      qinDone: false,
+      runEnding: "",
       qinAnswers: {},
       lastQinScore: null,
       rtxSent: {},
@@ -142,6 +144,7 @@
   }
 
   let M = loadMeta();
+  AUD.setMuted(!!M.muted);
   let S = loadState();
   let openWins = {};   // appId -> { el, z, max, x, y, w, h }
   let zTop = 30;
@@ -161,6 +164,7 @@
   let activeGalleryTab = "endings";
   let wallOpenId = "";
   let wallShowStrings = true;
+  let wallNeedsRender = false;
   let stateEpoch = 0;
   let isResetting = false;
   let hisOrderDraft = "";
@@ -184,6 +188,7 @@
     if (phoneColdTimer) { clearTimeout(phoneColdTimer); phoneColdTimer = null; }
     if (rtxTypingTimer) { clearTimeout(rtxTypingTimer); rtxTypingTimer = null; }
     if (coldPulseTimer) { clearTimeout(coldPulseTimer); coldPulseTimer = null; }
+    document.body.classList.remove("cold-pulse");
     rtxTypingChan = null;
     stopCrisisCountdown();
   }
@@ -218,6 +223,7 @@
     const h = Math.ceil(rect.bottom + 4);
     document.documentElement.style.setProperty("--crisis-h", `${h}px`);
     clampFloatingWindows();
+    if (openWins.wall && !openWins.wall.minimized) requestAnimationFrame(drawWallStrings);
   }
   function clampFloatingWindows() {
     const layer = $("window-layer");
@@ -226,7 +232,7 @@
     const lh = layer.clientHeight || (window.innerHeight - 36);
     Object.keys(openWins).forEach((id) => {
       const w = openWins[id];
-      if (!w || w.el.classList.contains("maximized") || w.el.classList.contains("docked-right")) return;
+      if (!w || w.minimized || w.el.classList.contains("maximized") || w.el.classList.contains("docked-right")) return;
       const curW = Math.min(w.el.offsetWidth || w.spec.w, lw - 8);
       const curH = Math.min(w.el.offsetHeight || w.spec.h, lh - 8);
       w.el.style.width = curW + "px";
@@ -315,8 +321,9 @@
         stopCrisisCountdown();
         return;
       }
-      // Pause cleanly if lock screen, ending overlay, archive modal, lightbox, or dialog is open
-      if (!$("ending-overlay").classList.contains("hidden") ||
+      // Pause cleanly if tab is hidden or lock screen, ending overlay, archive modal, lightbox, or dialog is open
+      if (document.visibilityState !== "visible" ||
+          !$("ending-overlay").classList.contains("hidden") ||
           !$("lock-screen").classList.contains("hidden") ||
           !$("archive-modal").classList.contains("hidden") ||
           !$("img-lightbox").classList.contains("hidden") ||
@@ -442,6 +449,7 @@
   }
 
   function saveMeta() {
+    if (isResetting) return;
     try {
       const prevRaw = localStorage.getItem(META_KEY);
       if (prevRaw) {
@@ -495,6 +503,7 @@
       if (!st.rtxExtraMsgs) st.rtxExtraMsgs = {};
       if (!Array.isArray(st.crisisEvidences)) st.crisisEvidences = [];
       st.pendingRtxDeliveries.forEach((pd) => {
+        if (pd.fishingSlip && (st.act !== 4 || st.doorHeld)) return;
         if (!Array.isArray(st.rtxExtraMsgs[pd.chanId])) st.rtxExtraMsgs[pd.chanId] = [];
         st.rtxExtraMsgs[pd.chanId].push({
           time: pd.time || "03:21",
@@ -503,8 +512,11 @@
           postCrisis: !!pd.postCrisis,
           text: pd.text
         });
-        if (pd.fishingSlip && st.act === 4 && !st.crisisEvidences.includes("rtx_fishing_slip")) {
-          st.crisisEvidences.push("rtx_fishing_slip");
+        if (pd.fishingSlip && st.act === 4 && !st.doorHeld) {
+          unlockMetaItem("microHorrors", "mh_fishing");
+          if (!st.crisisEvidences.includes("rtx_fishing_slip")) {
+            st.crisisEvidences.push("rtx_fishing_slip");
+          }
         }
       });
       st.pendingRtxDeliveries = [];
@@ -745,6 +757,11 @@
       (M.frostDisabled ? " frost-disabled" : "") +
       (hasPulse ? " cold-pulse" : "");
     $("tray-time").textContent = ACT_TIMES[S.act] || "02:14";
+    if ($("tb-clock")) {
+      $("tb-clock").title = S.act === 1
+        ? "2009年12月3日 医院内网NTP授时（02:14起偶发同步滞留）"
+        : "2009年12月3日 医院内网授时";
+    }
     $("start-act-badge").textContent = ACT_NAMES[S.act] || "第一幕";
     $("start-ending-badge").textContent = `${(M.endings || []).length}/7`;
     const snapBtn = $("start-btn-snap");
@@ -785,6 +802,7 @@
   function makeSnapshot0315() {
     const snap = JSON.parse(JSON.stringify(S));
     snap.snapshot0315 = null;
+    snap.pendingRtxDeliveries = [];
     S.snapshot0315 = snap;
   }
 
@@ -813,7 +831,10 @@
     const task = (HOSP.CRITICAL_TASKS || []).find((t) => t.id === taskId);
     if (!task) return;
     if (!S.cvStates) S.cvStates = {};
-    if (S.cvStates[taskId]) return;
+    if (S.cvStates[taskId]) {
+      if ($("cv-modal")) $("cv-modal").classList.add("hidden");
+      return;
+    }
 
     S.cvStates[taskId] = choiceKey === "ok" ? "ok" : "bad";
     if (!S.cvAlertShown) S.cvAlertShown = {};
@@ -852,16 +873,32 @@
     renderDesktopIcons();
     if (openWins.his) renderApp("his");
     if (openWins.rtx && S.selectedRtx !== "dm_qin") renderApp("rtx");
+    // Surface next unshown pending critical task for current act so cv_417/cv_418/cv_419 never starve
+    if (S.act < 4) {
+      const nextDue = (HOSP.CRITICAL_TASKS || []).find((t) =>
+        t.unlockAct <= S.act && !(S.cvStates && S.cvStates[t.id]) && !(S.cvAlertShown && S.cvAlertShown[t.id])
+      );
+      if (nextDue) {
+        const epCv = stateEpoch;
+        setTimeout(() => {
+          if (epCv !== stateEpoch || S.act >= 4 || (S.cvStates && S.cvStates[nextDue.id])) return;
+          toast(`⚠ ${nextDue.alertTitle}`, `${nextDue.patient} 危急值等待复核处置，点击立即打开快处窗。`, () => openCriticalModal(nextDue.id));
+        }, 700);
+      }
+    }
   }
 
   function enforceCriticalDeadlines(enteringAct) {
     if (!S.cvStates) S.cvStates = {};
+    let anyOverdue = false;
     (HOSP.CRITICAL_TASKS || []).forEach((t) => {
       if (enteringAct >= t.deadlineAct && !S.cvStates[t.id]) {
         S.cvStates[t.id] = "overdue";
+        anyOverdue = true;
         addQualityPenalty(t.id, t.overdueReason);
       }
     });
+    if (anyOverdue && $("cv-modal")) $("cv-modal").classList.add("hidden");
     saveState();
   }
 
@@ -869,6 +906,7 @@
     if (S.act >= 4) return; // Never steal focus during Act 4 03:20 countdown!
     const task = (HOSP.CRITICAL_TASKS || []).find((t) => t.id === taskId);
     if (!task || (S.cvStates && S.cvStates[taskId])) return;
+    if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
     if (!S.cvAlertShown) S.cvAlertShown = {};
     S.cvAlertShown[taskId] = true;
     saveState();
@@ -912,9 +950,9 @@
   function maybeShowCriticalAlertForAct(actNum) {
     if (actNum >= 4) return;
     if (!$("cv-modal").classList.contains("hidden") || !$("os-dialog").classList.contains("hidden") || !$("ending-overlay").classList.contains("hidden")) return;
-    const due = (HOSP.CRITICAL_TASKS || []).find((t) =>
-      t.unlockAct <= actNum && !(S.cvStates && S.cvStates[t.id]) && !(S.cvAlertShown && S.cvAlertShown[t.id])
-    );
+    const tasks = HOSP.CRITICAL_TASKS || [];
+    const due = tasks.find((t) => t.unlockAct === actNum && !(S.cvStates && S.cvStates[t.id]) && !(S.cvAlertShown && S.cvAlertShown[t.id]))
+      || tasks.find((t) => t.unlockAct < actNum && !(S.cvStates && S.cvStates[t.id]) && !(S.cvAlertShown && S.cvAlertShown[t.id]));
     if (due) openCriticalModal(due.id);
   }
 
@@ -994,14 +1032,16 @@
       if (openWins.oa) renderApp("oa");
       if (openWins.rtx) renderApp("rtx");
       if (openWins.bbs) renderApp("bbs");
-      if (openWins.wall) renderApp("wall");
+      if (openWins.wall && !openWins.wall.minimized) renderApp("wall");
+      else if (openWins.wall) wallNeedsRender = true;
+      hisOrderDraft = S.orderChoice || "";
       if (openWins.his && S.hisTab !== "legacy") renderApp("his");
     }
   }
 
   function showCrisisBar() {
     $("dcb-title").textContent = "【物理警报 · 03:20】值班室门外读卡器滴响 · 门把手正在被拧动！";
-    $("dcb-sub").textContent = "有人顶在门外冒充周丽萍催你开门——请于3分钟倒计时归零前，至少查找并核实2处证明门外绝非人类的异常证据再拒绝开门！";
+    $("dcb-sub").textContent = "门外有人自称“周丽萍”催你开门——走廊已断电且内网中断，请于3分钟倒计时归零前至少核实2处证明门外绝非人类的异常证据再拒绝开门！";
     $("btn-open-door").disabled = false;
     $("btn-hold-door").disabled = false;
     $("door-crisis-bar").classList.remove("hidden");
@@ -1121,7 +1161,7 @@
         message: `${noOrderMsg}推进后值班时间将跳转至03:20（第四幕·危机），系统将自动生成03:15危机前快照并进入后半夜封锁状态。`,
         cancelLabel: "暂留02:55",
         confirmLabel: "确认推进至03:20",
-        extraBtn: !S.orderSubmitted ? { label: "先去HIS开304医嘱", cls: "", fn: () => { S.hisTab = "queue"; S.selectedPatient = "#09-412"; openApp("his", true); } } : null
+        extraBtn: !S.orderSubmitted ? { label: "先去HIS开304医嘱", cls: "", fn: () => { S.hisTab = "queue"; S.hisTagFilter = "ALL"; S.selectedPatient = "#09-412"; openApp("his", true); } } : null
       });
       return;
     }
@@ -1146,7 +1186,7 @@
   // 3. WINDOW MANAGER
   // =========================================================================
   function openApp(appId, forceRender = false) {
-    if (appId === "guide" && !S.orderSubmitted && !S.openedGuideBeforeOrder) {
+    if (appId === "guide" && !(S.orderSubmitted && S.orderChoice === "dry_o2") && !S.openedGuideBeforeOrder) {
       S.openedGuideBeforeOrder = true;
       saveState();
     }
@@ -1156,15 +1196,20 @@
         openWins[appId].minimized = false;
         openWins[appId].el.classList.remove("minimized");
       }
+      const wallDirtyBefore = (appId === "wall" && (wasMin || wallNeedsRender || (Number(S.wallUnread) || 0) > 0));
       focusWindow(appId);
-      if (forceRender) renderApp(appId);
+      if (forceRender || wallDirtyBefore) {
+        if (appId === "wall") wallNeedsRender = false;
+        renderApp(appId);
+      } else if (appId === "wall") {
+        setTimeout(drawWallStrings, 30);
+      }
       if (appId === "pacs") setTimeout(drawPacsCanvas, 30);
       if (appId === "monitor") setTimeout(drawMonitorVisuals, 30);
       return;
     }
     const spec = APPS.find((a) => a.id === appId);
     if (!spec) return;
-    if (spec.requiresWallUnlock && !M.evidenceWallUnlocked) return;
     const win = document.createElement("div");
     win.className = "xp-window";
     win.dataset.app = appId;
@@ -1182,9 +1227,11 @@
     win.style.height = h + "px";
     win.style.zIndex = ++zTop;
     if (isCompactViewport) win.classList.add("maximized");
-    if (appId === "rtx" && S.rtxDocked && !isCompactViewport && window.innerWidth >= 960) {
+    if (appId === "rtx" && S.rtxDocked && S.selectedRtx === "dm_qin" && S.qinConnected && !isCompactViewport && window.innerWidth >= 960) {
       win.classList.remove("maximized");
       win.classList.add("docked-right");
+    } else if (appId === "rtx" && S.rtxDocked && (S.selectedRtx !== "dm_qin" || !S.qinConnected)) {
+      S.rtxDocked = false;
     }
 
     win.innerHTML = `
@@ -1221,6 +1268,15 @@
     });
     const toggleMax = () => {
       AUD.playClick();
+      if (appId === "rtx" && win.classList.contains("docked-right")) {
+        win.classList.remove("docked-right");
+        S.rtxDocked = false;
+        saveState();
+        win.classList.add("maximized");
+        if (openWins[appId]) openWins[appId].max = true;
+        renderApp("rtx");
+        return;
+      }
       win.classList.toggle("maximized");
       if (openWins[appId]) openWins[appId].max = win.classList.contains("maximized");
       if (appId === "pacs") setTimeout(drawPacsCanvas, 30);
@@ -1270,10 +1326,14 @@
     if (!w) return;
     w.minimized = false;
     w.el.classList.remove("minimized");
+    const wallDirtyBefore = (appId === "wall" && (wallNeedsRender || (Number(S.wallUnread) || 0) > 0));
     focusWindow(appId);
     if (appId === "pacs") setTimeout(drawPacsCanvas, 30);
     if (appId === "monitor") setTimeout(drawMonitorVisuals, 30);
-    if (appId === "wall") setTimeout(drawWallStrings, 30);
+    if (appId === "wall") {
+      if (wallDirtyBefore) { wallNeedsRender = false; renderApp("wall"); }
+      else setTimeout(drawWallStrings, 30);
+    }
     if (appId === "rtx") renderApp("rtx");
     if (appId === "bbs") renderApp("bbs");
   }
@@ -1327,6 +1387,9 @@
       S.wallUnread = 0;
       saveState();
       renderDesktopIcons();
+    }
+    if (!wasActive && appId === "bbs" && S.act === 4) {
+      unlockMetaItem("microHorrors", "mh_bbs_visitor");
     }
     if (!wasActive && appId === "bbs" && S.act >= 4 && !S.bbsCrisisRead && (!S.bbsThreadId || S.bbsThreadId === "t_crisis_304")) {
       S.bbsCrisisRead = true;
@@ -1396,6 +1459,7 @@
   }
 
   function openDialog(title, msg, buttons) {
+    if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
     const card = $("os-dialog-card");
     card.innerHTML = `
       <div class="xp-titlebar">
@@ -1598,8 +1662,8 @@
         </div>`;
     }
     if (cur.requiresOrders) {
-      const pickedOrder = hisOrderDraft || S.orderChoice;
-      const lockedOrder = S.act >= 5;
+      const lockedOrder = S.act >= 5 || (S.act === 4 && S.doorHeld);
+      const pickedOrder = lockedOrder ? S.orderChoice : (hisOrderDraft || S.orderChoice);
       const optsHtml = EMR.CLINICAL_ORDERS.map((o) => `
         <label class="order-opt" style="${lockedOrder ? "opacity:0.72;cursor:default;" : ""}">
           <div><input type="radio" name="er_order" value="${o.id}" ${pickedOrder === o.id ? "checked" : ""} ${lockedOrder ? "disabled" : ""} />
@@ -1618,7 +1682,7 @@
           </div>
           ${optsHtml}
           <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            ${S.act >= 5
+            ${lockedOrder
               ? `<span style="font-size:12px;color:#0f3d7a;font-weight:bold;">🔒 已过抢救执行窗口，本夜抢救医嘱已锁定归档（如需重选请通过开始菜单回溯03:15快照）。</span>`
               : `<button class="xp-btn primary" id="btn-submit-order" type="button">${S.orderSubmitted ? "修改并重新签发医嘱" : "签发急诊抢救医嘱"}</button>
                  <span style="font-size:11.5px;color:${S.act < 3 ? "#b45309" : "#64748b"};">${S.act < 3 ? `⚠ 当前为${ACT_TIMES[S.act]}，直接签发304室医嘱会将值班时间强制跳转至02:55（第三幕）。` : "签发医嘱前建议结合检验指标、药事通告及历史档案仔细权衡禁忌。"}</span>`}
@@ -1781,6 +1845,7 @@
     });
     const bOrd = container.querySelector("#btn-submit-order");
     if (bOrd) bOrd.addEventListener("click", () => {
+      if (S.act >= 5 || (S.act === 4 && S.doorHeld)) return;
       const sel = container.querySelector('input[name="er_order"]:checked');
       if (!sel) { AUD.playError(); toast("未选择方案", "请先在上方勾选一套抢救医嘱方案。"); return; }
       const orderVal = sel.value;
@@ -1807,7 +1872,7 @@
           const epOrd = stateEpoch;
           setTimeout(() => {
             if (epOrd === stateEpoch && S.act === 3) {
-              toast("值班时间推进", "医嘱已落单。您可继续查证剩余档案或闭环危急值，或点击右下角【⏭ 推进时段】进入03:20后半夜。", () => handleManualAdvance());
+              toast("值班时间推进", "医嘱已落单。您可继续查证剩余历史档案、U盘或水阀线索，或点击右下角【⏭ 推进时段】进入03:20后半夜。", () => handleManualAdvance());
             }
           }, 1200);
         }
@@ -1841,12 +1906,15 @@
       );
       matches.forEach((r) => {
         if (r.isCore) unlockMetaItem("coreArchives", r.id);
-        if (r.id === "#09-1019-OP") pinWallEvidence("w_1989");
-        else if (r.id === "#05-1119-OP" || r.id === "#05-1208-OP") pinWallEvidence("w_2005");
-        else if (r.id === "#06-0719-ER") pinWallEvidence("w_2006");
-        else if (r.id === "#07-1104-ER") pinWallEvidence("w_2007");
-        else if (r.id === "#08-1120-ER") pinWallEvidence("w_2008");
-        else if (r.id === "#09-1128-ER") pinWallEvidence("w_2009_pre", "found_1128");
+        if (q.length >= 2) {
+          if (r.id === "#09-1019-OP") pinWallEvidence("w_1989");
+          else if (r.id === "#05-1119-OP") pinWallEvidence("w_2005", "found_1119");
+          else if (r.id === "#05-1208-OP") pinWallEvidence("w_2005", "found_1208");
+          else if (r.id === "#06-0719-ER") pinWallEvidence("w_2006", "found_his");
+          else if (r.id === "#07-1104-ER") pinWallEvidence("w_2007");
+          else if (r.id === "#08-1120-ER") pinWallEvidence("w_2008", "found_his");
+          else if (r.id === "#09-1128-ER") pinWallEvidence("w_2009_pre", "found_1128");
+        }
       });
     }
 
@@ -1960,6 +2028,7 @@
     if (bFlip) bFlip.addEventListener("click", () => {
       AUD.playNotify();
       S.exPageFlipped = true;
+      pinWallEvidence("w_1999", "found_ex");
       saveState();
       renderHisArchive(container);
     });
@@ -2025,6 +2094,7 @@
           }
           saveState();
           pinWallEvidence("w_1999", "found_crossdb");
+          if (openWins.pacs) renderApp("pacs");
           toast("1999跨库鉴权成功", "已调出东海理工校医院103室三例绝密旧档！PACS 1999影像档案比对功能已开放。");
           renderHisLegacy(container);
           if (S.act < 3) {
@@ -2086,7 +2156,7 @@
                 </div>` : ""}
               ${r.id === "#1999-112" ? `
                 <div style="margin-top:10px;padding:7px 10px;background:#eff6ff;border:1px solid #93c5fd;border-radius:3px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#1e3a8a;">
-                  <span>临床对照提示：该胸片双下肺浸润形态与今夜304床（#09-412）高度重合，可前往 PACS 调出双片同屏比对。</span>
+                  <span>临床对照提示：该胸片双下肺浸润形态与今夜304-1床（#09-412）高度重合，可前往 PACS 调出双片同屏比对。</span>
                   <button class="xp-btn primary lg-card-pacs" type="button">🩻 立即同屏比对</button>
                 </div>` : ""}
             </div>`).join("")}
@@ -2237,7 +2307,7 @@
       }
       if (S.pacsOverlayOn) {
         S.pacsOverlayDone = true;
-        if (openWins.rtx) renderApp("rtx");
+        if (openWins.rtx && S.selectedRtx !== "dm_qin") renderApp("rtx");
       }
       saveState();
       renderPacs(body);
@@ -2268,17 +2338,22 @@
       pinWallEvidence("w_2009_er");
       saveState();
       AUD.playNotify();
-      if (openWins.rtx) renderApp("rtx");
+      if (openWins.rtx && S.selectedRtx !== "dm_qin") renderApp("rtx");
       if (S.act < 2) {
         const epPacs = stateEpoch;
+        const promptPacsJump = () => confirmTimeJump(2, {
+          title: "⏱ PACS肺窗异常已锁定 · 时间跳转提示（02:14 → 02:35）",
+          message: "您已在304室胸片反相肺窗中锁定淡水淹溺样异常特征（该发现已保存）。是否立即将值班时间从02:14推进至02:35（第二幕）？",
+          cancelLabel: "暂留02:14（先处理危急值）",
+          confirmLabel: "推进时间至02:35"
+        });
         setTimeout(() => {
           if (epPacs !== stateEpoch || S.act >= 2) return;
-          confirmTimeJump(2, {
-            title: "⏱ PACS 肺窗异常已锁定 · 时间跳转提示（02:14 → 02:35）",
-            message: "您已在304室胸片反相肺窗中锁定淡水淹溺样异常特征（该发现已保存）。是否立即将值班时间从02:14推进至02:35（第二幕）？",
-            cancelLabel: "暂留02:14（先处理危急值）",
-            confirmLabel: "推进时间至02:35"
-          });
+          if (!$("cv-modal").classList.contains("hidden") || !$("os-dialog").classList.contains("hidden") || !$("ending-overlay").classList.contains("hidden")) {
+            toast("PACS肺窗异常已锁定", "304室胸片淹溺样特征已归档，点击可推进至02:35（第二幕）。", promptPacsJump);
+            return;
+          }
+          promptPacsJump();
         }, 120);
       }
     }
@@ -2435,11 +2510,14 @@
           </div>
           <button id="btn-zoom-chart" class="xp-btn primary" type="button">🔍 全屏放大查验原件</button>
         </div>`;
-      const openChart = () => openLightbox(
-        "assets/img/emr/chart_304_temp.jpg",
-        "304-1床 #09-412 周建国 · 《住院体温与生命体征三测单》原件",
-        "02:02—02:35体温跌穿35.0℃格底红笔标34.2℃↓；护理备注电热毯加温不升、床下渗4.1℃黑泥水；右下角黑泥痕旁留淡铅笔字「06:30前勿撤304监护」。"
-      );
+      const openChart = () => {
+        pinWallEvidence("w_2009_er");
+        openLightbox(
+          "assets/img/emr/chart_304_temp.jpg",
+          "304-1床 #09-412 周建国 · 《住院体温与生命体征三测单》原件",
+          "02:02—02:35体温跌穿35.0℃格底红笔标34.2℃↓；护理备注电热毯加温不升、床下渗4.1℃黑泥水；右下角黑泥痕旁留淡铅笔字「06:30前勿撤304监护」。"
+        );
+      };
       mb.querySelector("#real-304-chart").addEventListener("click", openChart);
       mb.querySelector("#btn-zoom-chart").addEventListener("click", openChart);
     } else {
@@ -2465,9 +2543,11 @@
         </div>`;
 
       mb.querySelector("#btn-steth-play").addEventListener("click", () => {
-        if (!S.stethPlaying && $("tray-audio") && $("tray-audio").textContent === "🔇") {
-          const m = AUD.toggleMute();
-          $("tray-audio").textContent = m ? "🔇" : "🔊";
+        if (!S.stethPlaying && (AUD.isMuted() || ($("tray-audio") && $("tray-audio").textContent === "🔇"))) {
+          const m = AUD.setMuted(false);
+          M.muted = m;
+          saveMeta();
+          if ($("tray-audio")) $("tray-audio").textContent = m ? "🔇" : "🔊";
           syncActVisuals();
         }
         S.stethPlaying = !S.stethPlaying;
@@ -2579,8 +2659,8 @@
       el.addEventListener("click", () => {
         AUD.playClick();
         S.selectedOa = el.dataset.oid;
-        if (el.dataset.oid === "OA-15") pinWallEvidence("w_2006");
-        else if (el.dataset.oid === "OA-16") pinWallEvidence("w_2008");
+        if (el.dataset.oid === "OA-15") pinWallEvidence("w_2006", "found_oa");
+        else if (el.dataset.oid === "OA-16") pinWallEvidence("w_2008", "found_oa");
         renderOa(body);
       });
     });
@@ -2872,6 +2952,11 @@
       el.addEventListener("click", () => {
         AUD.playClick();
         S.selectedRtx = el.dataset.cid;
+        if (S.selectedRtx !== "dm_qin" && S.rtxDocked) {
+          S.rtxDocked = false;
+          if (openWins.rtx) openWins.rtx.el.classList.remove("docked-right");
+          saveState();
+        }
         renderRtx(body, { scrollMsgsBottom: true });
       });
     });
@@ -3074,6 +3159,7 @@
       });
 
       S.lastQinScore = score;
+      S.qinDone = true;
       saveState();
 
       const clinicalPerfect = (S.orderChoice === "dry_o2" && S.orderSubmitted);
@@ -3433,7 +3519,7 @@
           if (wrongVal === "19991203") {
             return "密码错误。12月3日那天晚上，你还在103室守着大夜班，天亮以后才离开的。";
           }
-          return "口令校验失败，请结合病案室语音核验台（8104）与 U 盘未加密杂记核对日期。";
+          return "口令校验失败，请结合病案室语音核验台（8104）与U盘未加密杂记核对日期。";
         }
       );
     });
@@ -3639,7 +3725,7 @@
            <span class="bbs-visitor-alert">👁 匿名访客 [10.7.17.99] · 正在查看：老急诊楼东翼 · 医生值班室</span>
          </div>`
       : `<div class="bbs-online-bar">
-           <span>当前内网在线职工：<b>${onlineCount}人</b>（${S.act === 1 ? "前半夜值班活跃" : (S.act >= 5 ? "04:15交换机恢复在线" : "后半夜陆续下线")}）</span>
+           <span>当前内网在线职工：<b>${onlineCount}人</b>（${S.act === 1 ? "前半夜值班活跃" : (S.act >= 5 ? "交换机已恢复在线" : "后半夜陆续下线")}）</span>
            <span style="color:#64748b;font-family:var(--font-mono);font-size:11px;">VLAN-10.7 实名会话审计正常</span>
          </div>`;
 
@@ -3818,6 +3904,7 @@
           renderNotes(body);
           if (openWins.his) renderApp("his");
           if (openWins.oa) renderApp("oa");
+          if (openWins.rtx && S.selectedRtx !== "dm_qin") renderApp("rtx");
         }}
       ]);
     });
@@ -3825,8 +3912,9 @@
 
   function resolveWallNodeView(node) {
     const knows0717 = (S.act >= 5 || !!S.qinConnected);
+    const teFinished = (S.runEnding === "TE");
     const sub = S.wallSubFlags || {};
-    const hasEx = (M.endings || []).includes("EX");
+    const hasEx = (M.endings || []).includes("EX") || !!S.exPageFlipped || !!sub.found_ex;
     let img = node.img;
     let year = node.year;
     let shortTitle = node.shortTitle;
@@ -3836,25 +3924,84 @@
     let tags = node.tags || [];
     let summary = node.summary || "";
     let gallery = Array.isArray(node.gallery) ? node.gallery.slice() : [];
+    let showExSealedSlot = false;
+    let docStamp = "";
 
     if (node.id === "w_1999") {
       const hasCross = !!S.crossDbUnlocked;
-      const hasUsb = !!(S.usbLayer1Unlocked || S.usbLayer2Unlocked || sub.found_usb1 || sub.found_usb2);
-      if (!hasCross) {
+      const hasUsb1 = !!(S.usbLayer1Unlocked || sub.found_usb1);
+      const hasUsb2 = !!(S.usbLayer2Unlocked || sub.found_usb2);
+      if (hasCross && hasUsb2) {
+        // Full combined view
+      } else if (hasCross && !hasUsb2) {
+        shortTitle = node.shortTitleCrossOnly || shortTitle;
+        title = node.titleCrossOnly || title;
+        ref = node.refCrossOnly || ref;
+        stickyNote = node.stickyNoteCrossOnly || stickyNote;
+        tags = node.tagsCrossOnly || tags;
+        summary = node.summaryCrossOnly || summary;
+      } else if (!hasCross && hasUsb2) {
         img = node.imgUsbOnly || img;
-        shortTitle = node.shortTitleUsbOnly || shortTitle;
-        title = node.titleUsbOnly || title;
-        ref = node.refUsbOnly || ref;
-        stickyNote = node.stickyNoteUsbOnly || stickyNote;
-        tags = node.tagsUsbOnly || tags;
-        summary = node.summaryUsbOnly || summary;
+        shortTitle = node.shortTitleUsb2Only || shortTitle;
+        title = node.titleUsb2Only || title;
+        ref = node.refUsb2Only || ref;
+        stickyNote = node.stickyNoteUsb2Only || stickyNote;
+        tags = node.tagsUsb2Only || tags;
+        summary = node.summaryUsb2Only || summary;
+      } else {
+        img = node.imgUsbOnly || img;
+        shortTitle = node.shortTitleUsb1Only || shortTitle;
+        title = node.titleUsb1Only || title;
+        ref = node.refUsb1Only || ref;
+        stickyNote = node.stickyNoteUsb1Only || stickyNote;
+        tags = node.tagsUsb1Only || tags;
+        summary = node.summaryUsb1Only || summary;
       }
       gallery = gallery.filter((g) => {
         if (g.requireCrossDb && !hasCross) return false;
-        if (g.requireUsb && !hasUsb && !hasCross) return false;
-        if (g.requireEx && !knows0717) return false;
+        if (g.requireUsb1 && !hasUsb1) return false;
+        if (g.requireEx && !hasEx) return false;
         return true;
       });
+      if (hasCross && hasUsb2 && !hasEx) showExSealedSlot = true;
+    } else if (node.id === "w_2005") {
+      const has1119 = !!sub.found_1119;
+      const has1208 = !!sub.found_1208;
+      if (has1119 && !has1208) {
+        shortTitle = node.shortTitle1119Only || shortTitle;
+        title = node.title1119Only || title;
+        ref = node.ref1119Only || ref;
+        stickyNote = node.stickyNote1119Only || stickyNote;
+        tags = node.tags1119Only || tags;
+        summary = node.summary1119Only || summary;
+      } else if (!has1119 && has1208) {
+        img = "";
+        docStamp = "HIS #05-1208-OP";
+        year = node.year1208Only || year;
+        shortTitle = node.shortTitle1208Only || shortTitle;
+        title = node.title1208Only || title;
+        ref = node.ref1208Only || ref;
+        stickyNote = node.stickyNote1208Only || stickyNote;
+        tags = node.tags1208Only || tags;
+        summary = node.summary1208Only || summary;
+      }
+      gallery = gallery.filter((g) => !(g.require1119 && !has1119));
+    } else if (node.id === "w_2006" || node.id === "w_2008") {
+      const hasHis = !!sub.found_his;
+      if (!hasHis) {
+        img = "";
+        docStamp = node.id === "w_2006" ? "OA-15 转发公文" : "OA-16 转发公文";
+        shortTitle = node.shortTitleOaOnly || shortTitle;
+        title = node.titleOaOnly || title;
+        ref = node.refOaOnly || ref;
+        stickyNote = node.stickyNoteOaOnly || stickyNote;
+        tags = node.tagsOaOnly || tags;
+        summary = node.summaryOaOnly || summary;
+      } else if (node.id === "w_2008" && !knows0717) {
+        if (node.tagsPre0717) tags = node.tagsPre0717;
+        if (node.summaryPre0717) summary = node.summaryPre0717;
+      }
+      gallery = gallery.filter((g) => !(g.requireHis && !hasHis));
     } else if (node.id === "w_2009_pre") {
       const has1128 = !!sub.found_1128;
       const has414 = !!(sub.found_414 || S.ghostRejected);
@@ -3867,12 +4014,35 @@
         stickyNote = node.stickyNoteGhostOnly || stickyNote;
         tags = node.tagsGhostOnly || tags;
         summary = node.summaryGhostOnly || summary;
+      } else if (has1128 && !has414) {
+        shortTitle = node.shortTitleRxOnly || shortTitle;
+        title = node.titleRxOnly || title;
+        ref = node.refRxOnly || ref;
+        stickyNote = node.stickyNoteRxOnly || stickyNote;
+        tags = node.tagsRxOnly || tags;
+        summary = node.summaryRxOnly || summary;
       }
       gallery = gallery.filter((g) => {
         if (g.require1128 && !has1128) return false;
-        if (g.require414 && !has414 && has1128) return false;
+        if (g.require414 && !has414) return false;
         return true;
       });
+    } else if (node.id === "w_2009_er") {
+      if (!knows0717) {
+        shortTitle = node.shortTitlePre0717 || shortTitle;
+        title = node.titlePre0717 || title;
+        ref = node.refPre0717 || ref;
+        stickyNote = node.stickyNotePre0717 || stickyNote;
+        tags = node.tagsPre0717 || tags;
+        summary = node.summaryPre0717 || summary;
+      } else if (!teFinished) {
+        shortTitle = node.shortTitleAct5Pending || shortTitle;
+        title = node.titleAct5Pending || title;
+        ref = node.refAct5Pending || ref;
+        stickyNote = node.stickyNoteAct5Pending || stickyNote;
+        tags = node.tagsAct5Pending || tags;
+        summary = node.summaryAct5Pending || summary;
+      }
     } else if (!knows0717) {
       if (node.shortTitlePre0717) shortTitle = node.shortTitlePre0717;
       if (node.titlePre0717) title = node.titlePre0717;
@@ -3882,8 +4052,8 @@
       if (node.summaryPre0717) summary = node.summaryPre0717;
     }
 
-    const visiblePhotoCount = gallery.filter((g) => !g.requireEx || hasEx).length;
-    return { img, year, shortTitle, title, ref, stickyNote, tags, summary, gallery, visiblePhotoCount, knows0717, hasEx };
+    const visiblePhotoCount = gallery.length;
+    return { img, docStamp, year, shortTitle, title, ref, stickyNote, tags, summary, gallery, visiblePhotoCount, showExSealedSlot, knows0717, hasEx };
   }
 
   function pinWallEvidence(wallId, subFlag) {
@@ -3912,11 +4082,27 @@
         );
       }
       if (openWins.wall && !openWins.wall.minimized) renderApp("wall");
+      else if (openWins.wall) wallNeedsRender = true;
       return true;
     }
     if (subAdded) {
+      S.wallLastPinned = wallId;
+      if (!openWins.wall || openWins.wall.minimized || activeWin !== "wall") {
+        S.wallUnread = (Number(S.wallUnread) || 0) + 1;
+      }
       saveState();
+      renderDesktopIcons();
+      const node = (HOSP.EVIDENCE_WALL || []).find((n) => n.id === wallId);
+      if (node) {
+        const v = resolveWallNodeView(node);
+        toast(
+          `📌 证据墙档案已补全（${node.code}）`,
+          `「${v.year} · ${v.shortTitle}」已补充新查获原件与线索详情，点击查阅。`,
+          () => { wallOpenId = wallId; openApp("wall", true); }
+        );
+      }
       if (openWins.wall && !openWins.wall.minimized) renderApp("wall");
+      else if (openWins.wall) wallNeedsRender = true;
     }
     return false;
   }
@@ -3925,17 +4111,17 @@
     const board = $("cork-board");
     const svg = $("cork-strings-svg");
     if (!board || !svg) return;
-    const br = board.getBoundingClientRect();
-    if (br.width < 20 || br.height < 20) return;
+    const sr = svg.getBoundingClientRect();
+    if (sr.width < 20 || sr.height < 20) return;
     const pins = {};
     board.querySelectorAll("[data-pin-for]").forEach((pEl) => {
       const r = pEl.getBoundingClientRect();
       pins[pEl.dataset.pinFor] = {
-        x: r.left + r.width / 2 - br.left,
-        y: r.top + r.height / 2 - br.top
+        x: r.left + r.width / 2 - sr.left,
+        y: r.top + r.height / 2 - sr.top
       };
     });
-    svg.setAttribute("viewBox", `0 0 ${br.width.toFixed(1)} ${br.height.toFixed(1)}`);
+    svg.setAttribute("viewBox", `0 0 ${sr.width.toFixed(1)} ${sr.height.toFixed(1)}`);
     const edges = HOSP.EVIDENCE_WALL_EDGES || [];
     svg.innerHTML = edges.map((e) => {
       const a = pins[e.from];
@@ -3950,14 +4136,17 @@
   }
 
   function renderWall(body) {
+    wallNeedsRender = false;
     const allNodes = HOSP.EVIDENCE_WALL || [];
     const pinnedSet = new Set(Array.isArray(S.wallPins) ? S.wallPins : []);
     const pinnedNodes = allNodes.filter((n) => pinnedSet.has(n.id));
     const edges = HOSP.EVIDENCE_WALL_EDGES || [];
+    const sub = S.wallSubFlags || {};
     const knows0717 = (S.act >= 5 || !!S.qinConnected);
-    const hasEx = (M.endings || []).includes("EX");
+    const qinFinished = !!(S.qinDone || S.runEnding);
     const centerCfg = HOSP.EVIDENCE_WALL_CENTER || {};
     const pCenter = centerCfg.personal || {};
+    const a5Center = centerCfg.act5Pending || {};
     const cCenter = centerCfg.classified || {};
 
     // Update wall window status bar dynamically (no 0717 mention before Act 5!)
@@ -3970,9 +4159,9 @@
       }
     }
 
-    // Build dynamic center dossier (strictly zero 0717 spoilers before Act 5!)
+    // Build dynamic center dossier (strictly zero 0717 or Q6/Q7 spoilers before completing Qin's exam!)
     let centerCode, centerTitle, centerSpan, centerStamp, centerScribble, centerLoc, centerRef, centerSummary, centerTags;
-    if (knows0717) {
+    if (knows0717 && qinFinished) {
       centerCode = cCenter.code || "CASE FILE · 0717";
       centerTitle = cCenter.title || "东海异常水脉二十年案";
       centerSpan = cCenter.span || "1989.11 — 2009.12";
@@ -3982,13 +4171,23 @@
       centerRef = cCenter.ref || "";
       centerSummary = cCenter.summary || "";
       centerTags = cCenter.tags || [];
+    } else if (knows0717) {
+      centerCode = a5Center.code || "CASE FILE · 0717";
+      centerTitle = a5Center.title || "东海异常档案 · 待鉴证";
+      centerSpan = `已钉${pinnedNodes.length}/${allNodes.length} · 04:15`;
+      centerStamp = a5Center.stamp || "0717 · 鉴证中";
+      centerScribble = a5Center.scribble || "请结合物证独立完成临床答辩";
+      centerLoc = a5Center.location || "";
+      centerRef = a5Center.ref || "";
+      centerSummary = a5Center.summary || "";
+      centerTags = a5Center.tags || [];
     } else {
       centerCode = pCenter.code || "NIGHT SHIFT · ER04";
       centerTitle = pinnedNodes.length ? "异常水脉线索汇总" : (pCenter.title || "急诊异常线索板");
       if (!pinnedNodes.length) {
         centerSpan = "2009-12-03 · 陈明";
       } else {
-        const yrs = pinnedNodes.map((n) => n.year.slice(0, 4));
+        const yrs = pinnedNodes.map((n) => resolveWallNodeView(n).year.slice(0, 4)).sort();
         const minY = yrs[0];
         const maxY = yrs[yrs.length - 1];
         centerSpan = minY === maxY ? `${minY} · 已钉${pinnedNodes.length}项` : `${minY} — ${maxY} · 已钉${pinnedNodes.length}项`;
@@ -3996,14 +4195,14 @@
       centerStamp = pinnedNodes.length ? (pCenter.stampActive || "陈明自记") : (pCenter.stampEmpty || "空板待查");
       const anchors = [];
       if (pinnedSet.has("w_2009_er") || pinnedSet.has("w_1999")) anchors.push("34.2℃");
-      if (pinnedSet.has("w_2005") || (pinnedSet.has("w_2009_pre") && S.wallSubFlags && S.wallSubFlags.found_1128) || S.act >= 3) anchors.push("4.1℃");
+      if ((pinnedSet.has("w_2005") && sub.found_1208) || (pinnedSet.has("w_2009_pre") && sub.found_1128) || S.act >= 3) anchors.push("4.1℃");
       if (S.stethAnalyzed || pinnedSet.has("w_2007")) anchors.push("50Hz");
-      if (pinnedSet.has("w_2005") || pinnedSet.has("w_2007") || pinnedSet.has("w_2009_pre")) anchors.push("-0.00元");
+      if ((pinnedSet.has("w_2005") && sub.found_1119) || pinnedSet.has("w_2007") || (pinnedSet.has("w_2009_pre") && (sub.found_414 || S.ghostRejected))) anchors.push("-0.00元");
       centerScribble = anchors.length ? anchors.join(" / ") : "暂无钉板物证";
       centerLoc = pCenter.location || "市一院老急诊楼东翼 · 陈明值班室";
       centerRef = pCenter.ref || "2009-12-03 大夜班个人排查记录";
       centerSummary = pinnedNodes.length
-        ? (pCenter.summaryActive || "").replace("{count}", String(pinnedNodes.length))
+        ? (pCenter.summaryActive || "")
         : (pCenter.summaryEmpty || "");
       centerTags = anchors.length ? anchors.map((a) => `已核特征：${a}`) : ["空板待查", "单局进度"];
     }
@@ -4044,7 +4243,7 @@
                       <span class="dossier-link-note">查看卷宗 ▸</span>
                     </button>`;
                   }).join("")}
-                </div>` : `<div style="font-size:12.5px;color:#6b5231;padding:10px 4px;">当前尚未钉入任何物证。请前往 HIS 急诊队列/历史病历库、PACS 阅片、304声谱、院内 OA 或陈明 U 盘展开调查。</div>`}
+                </div>` : `<div style="font-size:12.5px;color:#6b5231;padding:10px 4px;">当前尚未钉入任何物证。请前往 HIS 急诊队列/历史病历库、PACS 阅片、304声谱、院内 OA 或陈明U盘展开调查。</div>`}
             </div>
             <div class="dossier-foot">
               <span style="font-size:11.5px;color:#5c4324;">${knows0717 ? "0717联合卷宗 · 随单局重启重置" : "陈明个人值班证据板 · 每发现新证据自动钉板"}</span>
@@ -4054,9 +4253,7 @@
         </div>`;
     } else if (openNode) {
       const ov = resolveWallNodeView(openNode);
-      const gallery = ov.gallery.length
-        ? ov.gallery
-        : (ov.img ? [{ src: ov.img, title: ov.ref, caption: ov.title }] : []);
+      const gallery = ov.gallery;
       const linkedEdges = edges.filter((e) =>
         (e.from === openNode.id || e.to === openNode.id) &&
         e.from !== "center" && e.to !== "center" &&
@@ -4083,23 +4280,20 @@
             <div class="dossier-body">
               <div class="dossier-tags">${ov.tags.map((t) => `<span class="dossier-tag">${esc(t)}</span>`).join("")}</div>
               <div class="dossier-summary">${esc(ov.summary)}</div>
-              <div class="dossier-sec-lbl">📷 本案已收集实拍物证与原件（共${gallery.length}件 · 点击放大至400%细查）</div>
-              <div class="dossier-photos">
-                ${gallery.map((g) => {
-                  if (g.requireEx && !hasEx) {
-                    return `<div class="dossier-sealed-slot">
-                      <div style="font-weight:bold;font-size:12px;">🔒 绝密底联尚未解封</div>
-                      <div style="font-size:11px;color:#e5d3a1;line-height:1.5;">此档案袋内尚有一页1999-12-03 原始夜班签退原件被封存；解锁隐藏结局 EX 后即可在此查阅。</div>
-                    </div>`;
-                  }
-                  return `<div class="dossier-polaroid" data-src="${esc(g.src)}" data-title="${esc(g.title)}" data-cap="${esc(g.caption || ov.summary)}">
-                    <img src="${esc(imgUrl(g.src))}" alt="${esc(g.title)}" loading="lazy" decoding="async" />
-                    <div class="dossier-pol-title">${esc(g.title)}</div>
-                    <div class="dossier-pol-cap">${esc(g.caption || "")}</div>
-                    <div class="dossier-pol-zoom">🔍 点击放大查验原件</div>
-                  </div>`;
-                }).join("")}
-              </div>
+              ${(gallery.length || ov.showExSealedSlot) ? `
+                <div class="dossier-sec-lbl">📷 本案已收集实拍物证与原件（共${gallery.length}件 · 点击放大至400%细查）</div>
+                <div class="dossier-photos">
+                  ${gallery.map((g) => `<div class="dossier-polaroid" data-src="${esc(g.src)}" data-title="${esc(g.title)}" data-cap="${esc(g.caption || ov.summary)}">
+                      <img src="${esc(imgUrl(g.src))}" alt="${esc(g.title)}" loading="lazy" decoding="async" />
+                      <div class="dossier-pol-title">${esc(g.title)}</div>
+                      <div class="dossier-pol-cap">${esc(g.caption || "")}</div>
+                      <div class="dossier-pol-zoom">🔍 点击放大查验原件</div>
+                    </div>`).join("")}
+                  ${ov.showExSealedSlot ? `<div class="dossier-sealed-slot">
+                      <div style="font-weight:bold;font-size:12px;">🔒 99年旧制封存附页待查</div>
+                      <div style="font-size:11px;color:#e5d3a1;line-height:1.5;">档案袋内尚有一页按99年旧制编号规则另行封存于HIS历史库的103室值班附页，查出并翻开背面后可在此归档。</div>
+                    </div>` : ""}
+                </div>` : `<div style="margin-top:12px;padding:9px 11px;background:rgba(255,250,236,0.72);border:1px dashed #a88a55;font-size:12px;color:#6b4e27;">目前仅收录文字公文或门诊摘要，尚无关联扫描原件；可前往 HIS 历史病历库进一步交叉检索原始病历原件。</div>`}
               ${linkedEdges.length ? `
                 <div class="dossier-sec-lbl">🧵 已串联红线关联案件（点击跳转对应卷宗）</div>
                 <div class="dossier-links">
@@ -4108,7 +4302,14 @@
                     const peer = pinnedNodes.find((x) => x.id === peerId);
                     if (!peer) return "";
                     const pv = resolveWallNodeView(peer);
-                    const noteTxt = (S.act < 4 && e.notePreAct4) ? e.notePreAct4 : (e.note || "关联证据");
+                    let noteTxt = e.note || "关联证据";
+                    if (e.notePreAct4 && !(S.act >= 5 || S.doorHeld || (S.crisisEvidences || []).includes("access_log"))) {
+                      noteTxt = e.notePreAct4;
+                    } else if (e.noteRxOnly && !(sub.found_414 || S.ghostRejected)) {
+                      noteTxt = e.noteRxOnly;
+                    } else if (e.noteNoPos && !sub.found_1119) {
+                      noteTxt = e.noteNoPos;
+                    }
                     return `<button class="dossier-link-btn" data-jump-wall="${esc(peer.id)}" type="button">
                       <span><b>${esc(peer.code)} · ${esc(pv.year)}</b> ${esc(pv.shortTitle)}</span>
                       <span class="dossier-link-note">🧵 ${esc(noteTxt)} ▸</span>
@@ -4127,7 +4328,7 @@
 
     // Dynamic corner handwritten sticky memos (strictly spoiler-free: only reflect already-discovered clues!)
     const physLines = [];
-    if (pinnedSet.has("w_2005") || (pinnedSet.has("w_2009_pre") && S.wallSubFlags && S.wallSubFlags.found_1128) || S.act >= 3) {
+    if ((pinnedSet.has("w_2005") && sub.found_1208) || (pinnedSet.has("w_2009_pre") && sub.found_1128) || S.act >= 3) {
       physLines.push("• 寒雾/积水死锁4.1℃");
     }
     if (pinnedSet.has("w_2009_er") || pinnedSet.has("w_1999")) {
@@ -4136,7 +4337,7 @@
     if (S.stethAnalyzed || pinnedSet.has("w_2007")) {
       physLines.push("• 伴50Hz交流电谐波");
     }
-    if (pinnedSet.has("w_2005") || pinnedSet.has("w_2007") || pinnedSet.has("w_2009_pre")) {
+    if ((pinnedSet.has("w_2005") && sub.found_1119) || pinnedSet.has("w_2007") || (pinnedSet.has("w_2009_pre") && (sub.found_414 || S.ghostRejected))) {
       physLines.push("• 异常流水-0.00元");
     }
     const leftMemoHtml = physLines.length >= 2 ? `
@@ -4150,7 +4351,7 @@
       <div class="cork-memo right" aria-hidden="true">
         <span class="cork-pin"></span>
         <div class="cork-memo-h">已追踪时间脉络</div>
-        ${pinnedNodes.slice(0, 5).map((n) => `<div>• ${esc(n.year)} ${esc(resolveWallNodeView(n).shortTitle.slice(0, 10))}</div>`).join("")}
+        ${pinnedNodes.slice(0, 5).map((n) => { const nv = resolveWallNodeView(n); return `<div>• ${esc(nv.year)} ${esc(nv.shortTitle.slice(0, 10))}</div>`; }).join("")}
         ${pinnedNodes.length > 5 ? `<div>… 共已钉${pinnedNodes.length}宗</div>` : ""}
       </div>` : "";
 
@@ -4186,7 +4387,7 @@
             ${!pinnedNodes.length ? `
               <div class="cork-empty-banner">
                 <div style="font-weight:bold;color:#fde68a;margin-bottom:3px;">软木物证墙当前为空</div>
-                <div>前往 <b>HIS 急诊队列 / 历史病历库</b>、<b>PACS 影像</b>、<b>304声谱</b>、<b>院内 OA</b> 或 <b>陈明 U 盘</b> 查证核心异常证据后，陈明会自动将拍立得物证钉上墙面并牵出红线关联。</div>
+                <div>前往 <b>HIS 急诊队列 / 历史病历库</b>、<b>PACS 影像</b>、<b>304声谱</b>、<b>院内 OA</b> 或 <b>陈明U盘</b> 查证核心异常证据后，陈明会自动将拍立得物证钉上墙面并牵出红线关联。</div>
               </div>` : ""}
 
             <!-- 仅展示玩家本局已发现并钉上墙面的拍立得证物卡 -->
@@ -4199,7 +4400,9 @@
                   title="${esc(nv.year + " · " + nv.title)}（点击查看卷宗详情）">
                   <span class="cork-pin ${esc(n.pinColor || "red")}" data-pin-for="${esc(n.id)}"></span>
                   <div class="cork-photo-box">
-                    <img src="${esc(imgUrl(nv.img))}" alt="${esc(nv.shortTitle)}" loading="lazy" decoding="async" />
+                    ${nv.img
+                      ? `<img src="${esc(imgUrl(nv.img))}" alt="${esc(nv.shortTitle)}" loading="lazy" decoding="async" />`
+                      : `<div class="cork-photo-doc"><div>${esc(nv.shortTitle)}</div><span class="cork-photo-doc-stamp">${esc(nv.docStamp || "文字档案")}</span></div>`}
                     <span class="cork-code-tag">${esc(n.code)}</span>
                     ${nv.visiblePhotoCount > 1 ? `<span class="cork-photo-cnt">📷 ${nv.visiblePhotoCount}</span>` : ""}
                   </div>
@@ -4340,12 +4543,9 @@
 
     if (!Array.isArray(M.endings)) M.endings = [];
     if (!M.endings.includes(code)) M.endings.push(code);
-
-    let wallNewlyUnlocked = false;
-    if ((code === "TE" || code === "EX") && !M.evidenceWallUnlocked) {
-      M.evidenceWallUnlocked = true;
-      wallNewlyUnlocked = true;
-    }
+    S.runEnding = code;
+    if (code === "EX") pinWallEvidence("w_1999", "found_ex");
+    saveState();
 
     // Clinical Intuition Master stamp: issued dry_o2 without opening CHM guide before issuing 304 order
     const hasIntuitionMaster = (S.orderSubmitted && S.orderChoice === "dry_o2" && !S.openedGuideBeforeOrder);
@@ -4355,6 +4555,8 @@
     const hasZeroDeduction = cvAllOk && totalPenalty === 0;
     if (hasZeroDeduction) unlockMetaItem("achievements", "zero_deduction");
     saveMeta();
+    if (openWins.wall && !openWins.wall.minimized) renderApp("wall");
+    else if (openWins.wall) wallNeedsRender = true;
     syncActVisuals();
 
     const ov = $("ending-overlay");
@@ -4568,9 +4770,10 @@
   }
 
   function confirmWipeAllProgress() {
+    const endCnt = (M.endings || []).length;
     openDialog(
       "⚠ 清除永久进度（彻底重置）",
-      "警告：此操作将永久清除多结局图鉴（X/7）、暗线与彩蛋收集图鉴、个人偏好设置以及当前夜班全部存档与证据墙，且无法恢复。\n\n确定彻底恢复全新初始状态吗？",
+      `警告：此操作将永久清除多结局图鉴（当前已收集${endCnt}/7）、暗线与彩蛋收集图鉴、个人偏好设置以及当前夜班全部存档与证据墙，且无法恢复。\n\n确定彻底恢复全新初始状态吗？`,
       [
         { label: "取消", cls: "" },
         { label: "确认彻底清除", cls: "danger", fn: wipeAllProgress }
@@ -4623,25 +4826,26 @@
         const ok = (M.cvCorrect || []).includes(t.id);
         return `<div class="col-card ${ok ? "unlocked" : ""}">
           <div class="col-card-h">${ok ? "✅ " + esc(t.pid) : "🔒 急诊危急值 · 未零误处置"}</div>
-          <div class="col-card-sub">${ok ? esc(t.patient) : "在第一至第三幕正确闭环处理全部4例常规急诊危急值。"}</div>
+          <div class="col-card-sub">${ok ? esc(t.patient) : "在第一至第二幕（02:55前）正确闭环处理全部4例常规急诊危急值。"}</div>
         </div>`;
       }).join("");
       const mhHtml = CM.microHorrors.map((m) => {
         const ok = (M.microHorrors || []).includes(m.id);
         return `<div class="col-card ${ok ? "unlocked" : ""}">
-          <div class="col-card-h">${ok ? "✅ " + esc(m.title) : "🔒 特殊微恐异象 · 未触发"}</div>
+          <div class="col-card-h">${ok ? "✅ " + esc(m.title) : "🔒 " + esc(m.lockedTitle || "特殊微恐异象 · 未触发")}</div>
           <div class="col-card-sub">${ok ? "已目击并收录进异常观察日志" : esc(m.hint)}</div>
         </div>`;
       }).join("");
+      const hasIntuitionAch = (M.achievements || []).includes("clinical_intuition");
       const achHtml = `
         <div class="col-grid">
           <div class="col-card ${(M.achievements || []).includes("zero_deduction") ? "unlocked" : ""}">
             <div class="col-card-h">${(M.achievements || []).includes("zero_deduction") ? "🏆 三甲夜班定海神针（零扣款）" : "🔒 三甲夜班定海神针（零扣款）"}</div>
             <div class="col-card-sub">单局4例危急值全部正确闭环处置且0元质控扣款。</div>
           </div>
-          <div class="col-card ${(M.achievements || []).includes("clinical_intuition") ? "unlocked" : ""}">
-            <div class="col-card-h">${(M.achievements || []).includes("clinical_intuition") ? "🏆 临床直觉大师" : "🔒 临床直觉大师"}</div>
-            <div class="col-card-sub">签发304室纯干氧抢救医嘱前未打开过《2009临床指南》。</div>
+          <div class="col-card ${hasIntuitionAch ? "unlocked" : ""}">
+            <div class="col-card-h">${hasIntuitionAch ? "🏆 临床直觉大师" : "🔒 临床直觉大师"}</div>
+            <div class="col-card-sub">${hasIntuitionAch ? "签发304室纯干氧抢救医嘱前未打开过《2009临床指南》。" : "在未查阅《2009临床指南》的情况下，独立为304室签发正确的安全抢救医嘱。"}</div>
           </div>
         </div>`;
 
@@ -4776,7 +4980,9 @@
       lbState.scale = Math.max(1, Math.min(4, lbState.scale + delta));
       applyLbTransform(false);
     }, { passive: false });
+    let lastTouchDoubleTapMs = 0;
     $("lb-img").addEventListener("dblclick", () => {
+      if (Date.now() - lastTouchDoubleTapMs < 500) return;
       if (lbState.scale > 1.1) {
         lbState.scale = 1; lbState.x = 0; lbState.y = 0;
       } else {
@@ -4821,6 +5027,7 @@
         const now = Date.now();
         if (now - lastTapMs < 300) {
           lastTapMs = 0;
+          lastTouchDoubleTapMs = now;
           if (lbState.scale > 1.1) { lbState.scale = 1; lbState.x = 0; lbState.y = 0; }
           else { lbState.scale = 2.2; }
           applyLbTransform(false);
@@ -4878,7 +5085,7 @@
         if (compact) {
           w.el.classList.remove("docked-right");
           w.el.classList.add("maximized");
-        } else if (id === "rtx" && S.rtxDocked && window.innerWidth >= 960) {
+        } else if (id === "rtx" && S.rtxDocked && S.selectedRtx === "dm_qin" && S.qinConnected && window.innerWidth >= 960) {
           w.el.classList.remove("maximized");
           w.el.classList.add("docked-right");
         } else {
@@ -4937,13 +5144,18 @@
         return;
       }
       stopCrisisCountdown();
+      if (rtxTypingTimer) { clearTimeout(rtxTypingTimer); rtxTypingTimer = null; }
+      rtxTypingChan = null;
+      S.pendingRtxDeliveries = (S.pendingRtxDeliveries || []).filter((p) => !p.fishingSlip);
       AUD.playPoliteKnocks();
       S.doorHeld = true;
       S.valveClosedAtAct4 = !!S.valveClosed;
+      hisOrderDraft = S.orderChoice || "";
       $("btn-open-door").disabled = true;
       $("btn-hold-door").disabled = true;
       saveState();
       if (openWins.rtx) renderApp("rtx");
+      if (openWins.his && S.hisTab === "queue") renderApp("his");
       $("dcb-title").textContent = "已凭铁证死守反锁门锁 · 门外传来三声礼貌轻敲后归于死寂";
       const safeOrder = (S.orderChoice !== "wet_o2" && S.orderChoice !== "routine_sign");
       $("dcb-sub").textContent = safeOrder
