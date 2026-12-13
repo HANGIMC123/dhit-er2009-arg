@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>MED-WS-ER04 — 东海市第一人民医院急诊临床工作站 (Windows XP)</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body class="act-1">
 
@@ -109,10 +109,10 @@
             <div class="dcb-title" id="dcb-title">值班室防盗门：已反锁（门外有敲门声与冷风渗入）</div>
             <div class="dcb-badges">
               <span id="dcb-timer" class="dcb-timer" title="防盗门锁承压倒计时，归零前须核实证据并拒绝开门">⏱ 03:00</span>
-              <span id="dcb-ev" class="dcb-ev" title="至少核实两处证明门外绝非人类的证据后方可拒绝开门">证据 0/2</span>
+              <span id="dcb-ev" class="dcb-ev" title="至少核实两处证明门外绝非人类的证据后方可拒绝开门">证据0/2</span>
             </div>
           </div>
-          <div class="dcb-sub" id="dcb-sub">东翼走廊照明已断电 · 请于倒计时归零前至少核实 2 项门外绝非人类的异常证据再拒绝开门</div>
+          <div class="dcb-sub" id="dcb-sub">东翼走廊照明已断电 · 请于倒计时归零前至少核实2项门外绝非人类的异常证据再拒绝开门</div>
         </div>
       </div>
       <div class="dcb-actions">
@@ -133,7 +133,7 @@
         <div class="start-ava">陈</div>
         <div>
           <div class="start-user-name">陈明（急诊内科）</div>
-          <div class="start-user-sub">MED-WS-ER04 · 工号 090312</div>
+          <div class="start-user-sub">MED-WS-ER04 · 工号090312</div>
         </div>
       </div>
       <div class="start-body">
@@ -144,7 +144,7 @@
         <div class="start-col-right">
           <div class="start-sec-lbl">系统与夜班档案</div>
           <button id="start-btn-endings" class="start-sys-btn" type="button">
-            <span>🗂 结局收集归档</span>
+            <span>🗂 图鉴与彩蛋收集</span>
             <span id="start-ending-badge" class="start-badge">0/7</span>
           </button>
           <button id="start-btn-snap" class="start-sys-btn" type="button" disabled>
@@ -156,6 +156,10 @@
             <span id="start-act-badge" class="start-badge">第一幕</span>
           </button>
           <div class="start-right-sep"></div>
+          <button id="start-btn-wipe-all" class="start-sys-btn danger-sys" type="button" title="永久清除多结局图鉴、彩蛋与单局全部存档">
+            <span>🗑 清除永久进度</span>
+            <span class="start-badge danger">彻底重置</span>
+          </button>
           <div class="start-sys-info">
             <div>计算机：<b>MED-WS-ER04</b></div>
             <div>内网域：DH-HOSP-LAN</div>
@@ -167,8 +171,8 @@
         <button id="start-btn-lock" class="start-foot-btn logoff" type="button" title="锁定临床终端 (Win+L)">
           <span class="sf-ico amber">🔑</span><span>注销(L)</span>
         </button>
-        <button id="start-btn-reset" class="start-foot-btn shutdown" type="button" title="清空当前夜班进度重开">
-          <span class="sf-ico red">⏻</span><span>重新启动(R)</span>
+        <button id="start-btn-reset" class="start-foot-btn shutdown" type="button" title="清空单局夜班进度与异常证据墙，保留永久图鉴与彩蛋">
+          <span class="sf-ico red">⏻</span><span>重新启动(单局)</span>
         </button>
       </div>
     </div>
@@ -190,6 +194,7 @@
         <span class="tray-chevron" aria-hidden="true">‹</span>
         <button id="tray-advance" class="tray-pill-btn" type="button" title="完成当前阶段核查后可手动推进值班时间">⏭ 推进时段</button>
         <div id="tray-temp" class="tray-item" title="老急诊楼东翼走廊环境温度">🌡 16.4℃</div>
+        <button id="tray-frost" class="tray-icon-btn" type="button" title="桌面霜雾特效开关">❄</button>
         <button id="tray-audio" class="tray-icon-btn" type="button" title="音量开关">🔊</button>
         <div class="tray-clock" id="tb-clock" title="2009年12月3日 医院内网授时">
           <span id="tray-time">02:14</span>
@@ -198,20 +203,29 @@
     </footer>
   </div>
 
-  <!-- 5. 结局收集弹窗 -->
+  <!-- 5. 多结局与暗线彩蛋收集图鉴弹窗 -->
   <div id="archive-modal" class="modal-backdrop hidden">
-    <div class="xp-modal-card">
+    <div class="xp-modal-card xp-gallery-card">
       <div class="xp-titlebar">
-        <span>🗂 《急诊夜班2009》多结局收集归档（<span id="modal-end-cnt">0</span> / 7）</span>
+        <span>🗂 《急诊夜班2009》永久收集图鉴（结局<span id="modal-end-cnt">0</span>/7）</span>
         <button id="archive-modal-close" class="xp-close-x" type="button">×</button>
+      </div>
+      <div class="gallery-tabs" id="gallery-tabs">
+        <button class="gallery-tab active" data-gtab="endings" type="button">多结局图鉴（<span id="gtab-end-cnt">0/7</span>）</button>
+        <button class="gallery-tab" data-gtab="collectibles" type="button">暗线与彩蛋图鉴（<span id="gtab-col-cnt">0/24</span>）</button>
       </div>
       <div class="xp-modal-body">
         <div id="endings-list" class="endings-list"></div>
-        <div class="modal-footnote">
-          提示：本作包含 3 个坏结局（BE1–BE3）、1 个普通结局（NE）、1 个好结局（GE）、1 个含镇魔司蓝徽授编与档案站联动口令的真结局（TE），以及 1 个隐藏结局（EX）。
+        <div class="modal-footnote" id="gallery-footnote">
+          提示：本作包含3个坏结局（BE1–BE3）、1个普通结局（NE）、1个好结局（GE）、1个真结局（TE）及1个隐藏结局（EX）；跨周目永久保留。
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- 5.5 急诊危急值快处独立浮窗（与通用 os-dialog 隔离，不抢占第四幕焦点） -->
+  <div id="cv-modal" class="modal-backdrop hidden">
+    <div class="xp-modal-card xp-cv-card" id="cv-modal-card"></div>
   </div>
 
   <!-- 6. 通用WinXP交互弹窗（密码解压 / 确认操作） -->
@@ -237,7 +251,7 @@
       </div>
       <div class="lightbox-caption">
         <div id="lb-caption"></div>
-        <div style="font-size:11px;color:#94a3b8;margin-top:3px;">操作提示：滚轮或顶部 ➕/➖ 可放大至 400%，放大后鼠标按住图片拖动查看局部细节，双击可快速缩放。</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:3px;">操作提示：滚轮 / 双指捏合或顶部 ➕/➖ 可放大至400%，放大后按住图片拖动查看局部细节，双击可快速缩放。</div>
       </div>
     </div>
   </div>
@@ -245,10 +259,10 @@
   <!-- 7. 全屏结局演出幕布 -->
   <div id="ending-overlay" class="ending-overlay hidden"></div>
 
-  <script src="audio.js?v=11"></script>
-  <script src="data_emr.js?v=11"></script>
-  <script src="data_hospital.js?v=11"></script>
-  <script src="data_extras.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="audio.js?v=12"></script>
+  <script src="data_emr.js?v=17"></script>
+  <script src="data_hospital.js?v=17"></script>
+  <script src="data_extras.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
