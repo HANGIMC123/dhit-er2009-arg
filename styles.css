@@ -566,6 +566,16 @@ body.crisis-active .desktop-icons { top: calc(var(--crisis-h) + 4px); }
 }
 .rev-struck { text-decoration: line-through; color: #64748b; margin: 5px 0; }
 .rev-insert { color: #b91c1c; font-weight: bold; margin: 5px 0; }
+.rev-status-pending { color: #b45309; font-size: 11.5px; font-weight: bold; margin-left: 2px; }
+.rev-status-done { color: #64748b; font-size: 11.5px; font-weight: normal; margin-left: 2px; }
+.his-qc-tip {
+  margin: 10px 0 8px; padding: 6px 10px; border-radius: 2px;
+  background: #fefce8; border: 1px solid #d97706; border-left: 3px solid #b45309;
+  color: #78350f; font-size: 12px; line-height: 1.55;
+}
+.his-qc-tip.done {
+  background: #ecfdf5; border-color: #86efac; border-left-color: #15803d; color: #166534;
+}
 .order-panel {
   margin-top: 14px; padding: 12px; background: #f8fafc; border: 1px solid #94a3b8; border-radius: 4px;
 }

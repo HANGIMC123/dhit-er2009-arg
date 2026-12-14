@@ -77,6 +77,7 @@
       patientTags: {},
       showRev990417: false,
       rev990417Rejected: false,
+      rev990417RtxReminded: false,
       ghostRejected: false,
       orderChoice: "",           // wet_o2 | hf_diuretic | dry_o2 | routine_sign
       orderSubmitted: false,
@@ -989,6 +990,29 @@
       toast("时钟推进至02:55", "留观5床、6床与304室1床急需当班医师在HIS下达明确急诊抢救医嘱。", () => openApp("his", true));
       if (openWins.his) renderApp("his");
       const ep3 = stateEpoch;
+      if (!S.rev990417Rejected && !S.rev990417RtxReminded) {
+        S.rev990417RtxReminded = true;
+        if (!S.rtxExtraMsgs) S.rtxExtraMsgs = {};
+        if (!Array.isArray(S.rtxExtraMsgs.dm_zhou)) S.rtxExtraMsgs.dm_zhou = [];
+        S.rtxExtraMsgs.dm_zhou.push({
+          time: "02:55",
+          sender: "周丽萍",
+          postCrisis: false,
+          text: "陈医生，304-1床刚才系统好像刷出一条越级红字修订，是不是总值班张主任远程改过医嘱？你开方前勾一下修订痕迹瞅一眼，别跟你的医嘱冲突了。"
+        });
+        S.unreadRtx.dm_zhou = (S.unreadRtx.dm_zhou || 0) + 1;
+        saveState();
+        renderDesktopIcons();
+        if (openWins.rtx && S.selectedRtx !== "dm_qin") renderApp("rtx");
+        setTimeout(() => {
+          if (ep3 !== stateEpoch || S.act !== 3 || S.rev990417Rejected) return;
+          AUD.playRtxMsg();
+          toast("东海医通 RTX · 周丽萍（02:55）", "304-1床系统好像刷出一条越级红字修订，是不是总值班张主任远程改过？建议开方前勾一下修订痕迹核对。", () => {
+            S.selectedRtx = "dm_zhou";
+            openApp("rtx", true);
+          });
+        }, 950);
+      }
       setTimeout(() => { if (ep3 === stateEpoch && S.act === 3) maybeShowCriticalAlertForAct(3); }, 1600);
     } else if (S.act === 4) {
       // Trigger Act IV Fake Zhou Liping knocking crisis (3-minute countdown + >=2 non-human evidences required)!
@@ -1643,7 +1667,9 @@
         <div style="margin:10px 0;padding:8px 10px;background:#f1f5f9;border:1px solid #cbd5e1;">
           <label style="cursor:pointer;font-size:12.5px;">
             <input type="checkbox" id="chk-rev990417" ${S.showRev990417 ? "checked" : ""} />
-            显示电子病历「三级检诊底层修订痕迹」
+            显示三级检诊底层修订痕迹${S.rev990417Rejected
+              ? `<span class="rev-status-done">（已驳回）</span>`
+              : `<span class="rev-status-pending">（1条待核验）</span>`}
           </label>
           ${S.showRev990417 ? `
             <div class="rev-box">
@@ -1662,6 +1688,11 @@
         </div>`;
     }
     if (cur.requiresOrders) {
+      if (cur.hasRevision990417) {
+        extraHtml += S.rev990417Rejected
+          ? `<div class="his-qc-tip done"><b>[质控核验]</b> 该床位越级底层修订记录已驳回并锁定校验，可正常签发抢救医嘱。</div>`
+          : `<div class="his-qc-tip"><b>[质控提示]</b> 检测到该床位存在越级底层修订记录，签发医嘱前建议核对。</div>`;
+      }
       const lockedOrder = S.act >= 5 || (S.act === 4 && S.doorHeld);
       const pickedOrder = lockedOrder ? S.orderChoice : (hisOrderDraft || S.orderChoice);
       const optsHtml = EMR.CLINICAL_ORDERS.map((o) => `
@@ -3325,8 +3356,10 @@
         } else {
           txt = line.textNormal;
         }
-      } else if (clean === "8012" && S.orderSubmitted && line.textOrdered) {
-        txt = line.textOrdered;
+      } else if (clean === "8012") {
+        if (S.orderSubmitted && line.textOrdered) txt = line.textOrdered;
+        else if (!S.rev990417Rejected && line.textUnrejected) txt = line.textUnrejected;
+        else txt = line.textNormal;
       } else if (line.textAct5 && S.act >= 5) {
         txt = line.textAct5;
       } else if (line.textCrisis && S.act === 4) {
