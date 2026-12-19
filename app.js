@@ -305,9 +305,9 @@
     updateCrisisHud();
     const cnt = S.crisisEvidences.length;
     if (cnt < CRISIS_MIN_EVIDENCE) {
-      toast(`已核实非人异常证据（${cnt}/${CRISIS_MIN_EVIDENCE}）`, `已确认「${label}」。请至少再查找${CRISIS_MIN_EVIDENCE - cnt}处门外绝非人类的异常证据，方可拒绝开门。`);
+      toast(`已核实异常破绽（${cnt}/${CRISIS_MIN_EVIDENCE}）`, `已确认「${label}」。请至少再查找${CRISIS_MIN_EVIDENCE - cnt}处证明门外不是真人的异常证据，方可拒绝开门。`);
     } else if (cnt === CRISIS_MIN_EVIDENCE) {
-      toast(`非人异常证据已集齐（${cnt}/${CRISIS_MIN_EVIDENCE}）`, `已核实「${label}」等两项铁证！现在可立即点击顶部【维持反锁 · 拒绝开门】死守值班室！`);
+      toast(`异常证据已集齐（${cnt}/${CRISIS_MIN_EVIDENCE}）`, `已核实「${label}」等两项证据！现在可立即点击顶部【维持反锁 · 拒绝开门】守住值班室！`);
     }
   }
   function startCrisisCountdown() {
@@ -339,7 +339,7 @@
 
       if (S.crisisRemainingSec === 90) {
         AUD.playPoliteKnocks();
-        toast("门锁承压告警（剩余01:30）", "门外敲门力道明显加重，门缝渗出4.1℃刺骨白雾！请抓紧核实两处门外绝非人类的证据！");
+        toast("门锁承压告警（剩余01:30）", "门外敲门力道明显加重，门缝渗出4.1℃寒凉白雾！请抓紧核实两处证明门外不是真人的证据！");
       } else if (S.crisisRemainingSec === 30) {
         AUD.playCardBeep(true);
         AUD.playPoliteKnocks();
@@ -861,14 +861,15 @@
       const allOk = (HOSP.CRITICAL_TASKS || []).every((t) => S.cvStates[t.id] === "ok");
       if (allOk && (!S.penalties || S.penalties.length === 0)) {
         unlockMetaItem("achievements", "zero_deduction");
-        toast("🏆 解锁成就：三甲夜班定海神针（零扣款）", "今夜4例急诊危急值全部零失误按期闭环处置！");
+        toast("🏆 解锁成就：三甲夜班定海神针（零扣款）", "今夜4例急诊危急值全部零失误按期处置完成！");
       } else {
-        toast("危急值处置闭环完成 ✓", task.okFeedback);
+        toast("危急值处置完成 ✓", task.okFeedback);
       }
     } else {
       AUD.playError();
       saveState();
-      addQualityPenalty(taskId, task.badPenaltyReason);
+      const pickedOpt = (task.options || []).find((o) => o.key === choiceKey);
+      addQualityPenalty(taskId, (pickedOpt && pickedOpt.penaltyReason) || task.badPenaltyReason);
     }
     if ($("cv-modal")) $("cv-modal").classList.add("hidden");
     renderDesktopIcons();
@@ -924,12 +925,12 @@
         <div style="font-size:12.5px;line-height:1.68;color:#334155;margin-bottom:10px;">${esc(task.prompt)}</div>
         <div class="cv-opts">
           ${task.options.map((o, idx) => `
-            <button class="cv-opt-btn" data-key="${o.key}" type="button"><b>${idx === 0 ? "方案 A" : "方案 B"}：</b>${esc(o.label)}</button>
+            <button class="cv-opt-btn" data-key="${o.key}" type="button"><b>方案${"ABC"[idx] || (idx + 1)}：</b>${esc(o.label)}</button>
           `).join("")}
         </div>
         <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <button class="xp-btn" id="cv-jump-his" type="button">🏥 先去HIS看病历/化验单（稍后在病历页签发）</button>
-          <span style="font-size:11px;color:#64748b;">依 OA-04：推进至下一危急截止时段前未闭环扣绩效50元</span>
+          <span style="font-size:11px;color:#64748b;">依 OA-04：推进至下一危急截止时段前未处理扣绩效50元</span>
         </div>
       </div>`;
     card.querySelector("#cv-close-x").addEventListener("click", () => $("cv-modal").classList.add("hidden"));
@@ -1032,7 +1033,7 @@
         if (ep4 === stateEpoch && S.act === 4) AUD.playPoliteKnocks();
       }, 1100);
       showCrisisBar();
-      toast("东海医通 RTX · 周丽萍发来急讯（03:20）", "院内群聊突然连接中断，唯独周丽萍窗口闪烁催你开门！（请于3分钟内核实至少2处门外绝非人类的异常证据！）", () => {
+      toast("东海医通 RTX · 周丽萍发来急讯（03:20）", "院内群聊突然连接中断，唯独周丽萍窗口闪烁催你开门！（请于3分钟内核实至少2处证明门外不是真人的异常证据！）", () => {
         S.selectedRtx = "dm_zhou";
         openApp("rtx", true);
       });
@@ -1065,7 +1066,7 @@
 
   function showCrisisBar() {
     $("dcb-title").textContent = "【物理警报 · 03:20】值班室门外读卡器滴响 · 门把手正在被拧动！";
-    $("dcb-sub").textContent = "门外有人自称“周丽萍”催你开门——走廊已断电且内网中断，请于3分钟倒计时归零前至少核实2处证明门外绝非人类的异常证据再拒绝开门！";
+    $("dcb-sub").textContent = "门外有人自称“周丽萍”催你开门——走廊已断电且内网中断，请于3分钟倒计时归零前至少核实2处证明门外不是真人的异常证据再拒绝开门！";
     $("btn-open-door").disabled = false;
     $("btn-hold-door").disabled = false;
     $("door-crisis-bar").classList.remove("hidden");
@@ -1093,7 +1094,7 @@
     const lines = exp.map((t) => {
       const note = t.unlockAct > S.act
         ? `（原定${ACT_TIMES[t.unlockAct]}触发，跨时段直跳将直接判定超时！）`
-        : "（尚未闭环处置，跳转后将直接判定超时！）";
+        : "（尚未处理，跳转后将直接判定超时！）";
       return `• ${t.pid} ${t.patient}${note}`;
     });
     return {
@@ -1122,7 +1123,7 @@
     const { list: exp, text: expText } = formatExpiringWarning(targetAct);
     const baseMsg = opts.message || `此操作将把值班时间从${fromT}（${ACT_NAMES[S.act]}）跳转至${toT}（${toName}）。`;
     const tailHint = exp.length
-      ? "\n\n建议先按阶段处理完未闭环危急值后再推进时间。"
+      ? "\n\n建议先按阶段处理完未处置危急值后再推进时间。"
       : (opts.safeTail || "");
     const btns = [
       { label: opts.cancelLabel || "取消（暂不跳转）", cls: "primary", fn: () => { if (opts.onCancel) opts.onCancel(); } }
@@ -1130,7 +1131,7 @@
     if (opts.extraBtn) btns.push(opts.extraBtn);
     if (exp.some((t) => t.unlockAct <= S.act)) {
       btns.push({
-        label: "🏥 去处理未闭环危急值",
+        label: "🏥 去处理未处置危急值",
         cls: "",
         fn: () => jumpToFirstPendingCritical(exp)
       });
@@ -1589,7 +1590,7 @@
       let cvPill = "";
       if (cvTask && S.act >= cvTask.unlockAct) {
         const st = S.cvStates && S.cvStates[cvTask.id];
-        if (st === "ok") cvPill = `<span class="his-cv-pill done">✓危急闭环</span>`;
+        if (st === "ok") cvPill = `<span class="his-cv-pill done">✓危急已处</span>`;
         else if (st === "bad" || st === "overdue") cvPill = `<span class="his-cv-pill bad">扣50元</span>`;
         else if (S.act < 4) cvPill = `<span class="his-cv-pill">⚠危急待处</span>`;
       }
@@ -1640,16 +1641,16 @@
       if (!cvSt && S.act < 4) {
         cvInlineHtml = `
           <div class="cv-card">
-            <div class="cv-card-title">⚠ ${esc(curCv.alertTitle)}（OA-04 质控闭环任务）</div>
+            <div class="cv-card-title">⚠ ${esc(curCv.alertTitle)}（OA-04 质控处置任务）</div>
             <div class="cv-card-prompt">${esc(curCv.prompt)}</div>
             <div class="cv-opts">
               ${curCv.options.map((o, idx) => `
-                <button class="cv-opt-btn his-cv-opt" data-cvid="${curCv.id}" data-key="${o.key}" type="button"><b>${idx === 0 ? "方案 A" : "方案 B"}：</b>${esc(o.label)}</button>
+                <button class="cv-opt-btn his-cv-opt" data-cvid="${curCv.id}" data-key="${o.key}" type="button"><b>方案${"ABC"[idx] || (idx + 1)}：</b>${esc(o.label)}</button>
               `).join("")}
             </div>
           </div>`;
       } else if (cvSt === "ok") {
-        cvInlineHtml = `<div class="cv-card done-ok"><div class="cv-card-title">✓ 危急值处置闭环已完成（零扣款）</div><div style="font-size:12px;color:#065f46;">${esc(curCv.okFeedback)}</div></div>`;
+        cvInlineHtml = `<div class="cv-card done-ok"><div class="cv-card-title">✓ 危急值处置已完成（零扣款）</div><div style="font-size:12px;color:#065f46;">${esc(curCv.okFeedback)}</div></div>`;
       } else if (cvSt === "bad" || cvSt === "overdue") {
         cvInlineHtml = `<div class="cv-card done-bad"><div class="cv-card-title">✗ 质控通报：已扣绩效50元</div><div style="font-size:12px;color:#991b1b;">${esc(cvSt === "bad" ? curCv.badPenaltyReason : curCv.overdueReason)}</div></div>`;
       }
@@ -1854,7 +1855,7 @@
       AUD.playNotify();
       S.rev990417Rejected = true;
       saveState();
-      toast("EMR审计锁死", "已驳回非法外部工号990417之覆写指令，保留原始电子日志。");
+      toast("EMR审计已锁定", "已驳回非法外部工号990417的覆写指令，保留原始电子日志。");
       renderHisQueue(container);
     });
     const gAcc = container.querySelector("#btn-accept-ghost");
@@ -1999,7 +2000,7 @@
         hiddenHtml = `
           <div class="archive-card" style="border:2px solid #b45309;background:#fffbeb;">
             <div class="archive-card-h"><span>【1999旧制封存附页命中】DHIT-19991203-103</span><span>鉴权残缺</span></div>
-            <div class="archive-card-b">检索命中1999年校医院103室封存附页，但本地证据链尚未闭环：须先完成【1999市域跨库解锁】并解开【陈明U盘第二层加密笔记（103_Clinical_Protocol.enc）】后方可展开查阅原件。</div>
+            <div class="archive-card-b">检索命中1999年校医院103室封存附页，但前提线索尚未齐全：须先完成【1999市域跨库解锁】并解开【陈明U盘第二层加密笔记（103_Clinical_Protocol.enc）】后方可展开查阅原件。</div>
           </div>`;
       }
     }
@@ -2100,7 +2101,7 @@
               <div class="legacy-field"><label>1. ORG_CODE（源机构行政编码）</label><input id="lg-org" class="xp-input" /></div>
               <div class="legacy-field"><label>2. EVENT_DATE（原案发8位自然日）</label><input id="lg-date" class="xp-input" /></div>
               <div class="legacy-field"><label>3. WARD_ROOM（原收治观察室房号）</label><input id="lg-room" class="xp-input" /></div>
-              <div class="legacy-field"><label>4. VITAL_LOCK（异常核心死锁体温）</label><input id="lg-vital" class="xp-input" /></div>
+              <div class="legacy-field"><label>4. VITAL_LOCK（异常固定核心体温）</label><input id="lg-vital" class="xp-input" /></div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <button id="lg-submit" class="xp-btn primary" type="button">执行四字段HL7鉴权检索</button>
@@ -2488,7 +2489,7 @@
       } else if (curStudy.id === "DX-20091203-0418") {
         ro.innerHTML = `对照影像：<b>#09-418 沈淑芬（重度甲减）</b><br/>表现：心影轻度对称性增大呈“烧瓶心”（少量心包积液），但<b>双肺野完全清晰无任何实变水肿影</b>——与同样34℃低体温+衣发全干的 #09-412 形成鲜明对照。`;
       } else if (is1999) {
-        ro.innerHTML = `1999封存旧片：<b>#1999-112 林某（东海理工校医院103室）</b><br/>拍摄时间：1999-12-03 02:56:12。双下肺对称淹溺样致密渗出而心影不大，与十年后今夜 #09-412 周建国如出一辙。`;
+        ro.innerHTML = `1999封存旧片：<b>#1999-112 林某（东海理工校医院103室）</b><br/>拍摄时间：1999-12-03 02:56:12。双下肺对称淹溺样致密渗出而心影不大，与十年后今夜 #09-412 周建国几乎完全一致。`;
       } else if (curStudy.id === "DX-20091203-0408") {
         ro.innerHTML = `对照影像：<b>#09-408 张伟</b><br/>表现：右肺下叶单侧斑片状边缘模糊渗出影，左肺野尚清，心影不大——典型饮酒呕吐误吸所致吸入性肺炎早期改变。`;
       } else {
@@ -3080,7 +3081,7 @@
           <img class="qin-emblem" src="${esc(imgUrl("assets/img/logo_zhenmosi_donghai_dark.png"))}" alt="镇魔司东海署常驻蓝徽" loading="lazy" decoding="async" />
           <div>
             <div style="font-weight:bold;font-size:13.5px;">镇魔司 · 东海署（0717绝密专班）｜ 医学收容组 · 秦婉清（0717-MED-01）</div>
-            <div style="font-size:11.5px;color:#bae6fd;">对外衔接名义：市疾控特殊环境医学科。加密通道已接管304室卷宗，以下8题支持开卷核查作答（答对≥7题且全链零误治方可授编TE）。</div>
+            <div style="font-size:11.5px;color:#bae6fd;">对外衔接名义：市疾控特殊环境医学科。加密通道已接管304室卷宗，以下8题支持开卷核查作答（答对≥7题且全程零误治方可授编TE）。</div>
           </div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;">
@@ -3092,7 +3093,7 @@
       <div class="quiz-box selectable">
         <div class="rtx-msg qin" style="margin-bottom:10px;max-width:100%;">
           <div class="rtx-msg-meta"><span>秦婉清（0717-MED-01）</span><span>04:15</span></div>
-          <div>陈明医师，你好。十年前东海理工校医院103室封存卷宗由我接手归档。今夜事态已正式突破校园围墙波及普通市民，在决定是否将你纳入0717保密协作序列前，我需要核验你对今夜全链条的真实临床判断。</div>
+          <div>陈明医师，你好。十年前东海理工校医院103室封存卷宗由我接手归档。今夜事态已正式突破校园围墙波及普通市民，在决定是否将你纳入0717保密协作序列前，我需要核验你对今夜全过程的真实临床判断。</div>
         </div>
         ${qHtml}
         <div style="display:flex;gap:10px;align-items:center;padding:6px 0 18px;flex-wrap:wrap;">
@@ -3197,9 +3198,9 @@
       const evidenceComplete = (S.crossDbUnlocked && S.pacsCodeFound && S.pacsOverlayDone && S.stethAnalyzed && S.valveClosed && S.rev990417Rejected && S.ghostRejected);
 
       if (S.orderChoice !== "dry_o2" || !S.orderSubmitted || !S.crossDbUnlocked) {
-        triggerEnding("NE", `答辩得分 ${score}/8（因存在临床误治、未签发安全医嘱或1999核心证据链未闭环，0717终止接纳）`);
+        triggerEnding("NE", `答辩得分 ${score}/8（因存在临床误治、未签发安全医嘱或1999核心档案未查实，0717终止接纳）`);
       } else if (score >= 7 && clinicalPerfect && evidenceComplete) {
-        triggerEnding("TE", `临床鉴证得分：${score}/8 ｜ 全链物证与处置零瑕疵`);
+        triggerEnding("TE", `临床鉴证得分：${score}/8 ｜ 全部物证核查与临床处置准确无误`);
       } else {
         const gaps = [];
         if (score < 7) gaps.push(`答辩得分 ${score}/8（未达7题线，失分：${missed.join("、")}）`);
@@ -4362,10 +4363,10 @@
     // Dynamic corner handwritten sticky memos (strictly spoiler-free: only reflect already-discovered clues!)
     const physLines = [];
     if ((pinnedSet.has("w_2005") && sub.found_1208) || (pinnedSet.has("w_2009_pre") && sub.found_1128) || S.act >= 3) {
-      physLines.push("• 寒雾/积水死锁4.1℃");
+      physLines.push("• 寒雾/积水恒定4.1℃");
     }
     if (pinnedSet.has("w_2009_er") || pinnedSet.has("w_1999")) {
-      physLines.push("• 患者肛温死锁34.2℃");
+      physLines.push("• 患者肛温不升34.2℃");
     }
     if (S.stethAnalyzed || pinnedSet.has("w_2007")) {
       physLines.push("• 伴50Hz交流电谐波");
@@ -4641,7 +4642,7 @@
           <div><b>本局达成结局：</b>${esc(endName)}</div>
           <div><b>活跃值班耗时：</b>${esc(formatPlaytime(S.elapsedSec))}</div>
           <div><b>0717鉴证得分：</b>${esc(qinScoreTxt)}</div>
-          <div><b>危急值闭环：</b>${cvOkRun}/4例 ｜ <b>质控扣款：</b>${totalPenalty > 0 ? `<span style="color:#b91c1c;">-${totalPenalty}元</span>` : `<span style="color:#047857;">0元（零扣款）</span>`}</div>
+          <div><b>危急值处置：</b>${cvOkRun}/4例 ｜ <b>质控扣款：</b>${totalPenalty > 0 ? `<span style="color:#b91c1c;">-${totalPenalty}元</span>` : `<span style="color:#047857;">0元（零扣款）</span>`}</div>
           <div><b>永久结局收集：</b>${M.endings.length} / 7</div>
           <div><b>彩蛋与暗线发现率：</b>${colDone} / 24（${colPct}%）</div>
         </div>
@@ -4859,7 +4860,7 @@
         const ok = (M.cvCorrect || []).includes(t.id);
         return `<div class="col-card ${ok ? "unlocked" : ""}">
           <div class="col-card-h">${ok ? "✅ " + esc(t.pid) : "🔒 急诊危急值 · 未零误处置"}</div>
-          <div class="col-card-sub">${ok ? esc(t.patient) : "在第一至第二幕（02:55前）正确闭环处理全部4例常规急诊危急值。"}</div>
+          <div class="col-card-sub">${ok ? esc(t.patient) : "在第一至第二幕（02:55前）正确处置全部4例常规急诊危急值。"}</div>
         </div>`;
       }).join("");
       const mhHtml = CM.microHorrors.map((m) => {
@@ -4874,7 +4875,7 @@
         <div class="col-grid">
           <div class="col-card ${(M.achievements || []).includes("zero_deduction") ? "unlocked" : ""}">
             <div class="col-card-h">${(M.achievements || []).includes("zero_deduction") ? "🏆 三甲夜班定海神针（零扣款）" : "🔒 三甲夜班定海神针（零扣款）"}</div>
-            <div class="col-card-sub">单局4例危急值全部正确闭环处置且0元质控扣款。</div>
+            <div class="col-card-sub">单局4例危急值全部正确处置且0元质控扣款。</div>
           </div>
           <div class="col-card ${hasIntuitionAch ? "unlocked" : ""}">
             <div class="col-card-h">${hasIntuitionAch ? "🏆 临床直觉大师" : "🔒 临床直觉大师"}</div>
@@ -5189,7 +5190,7 @@
       saveState();
       if (openWins.rtx) renderApp("rtx");
       if (openWins.his && S.hisTab === "queue") renderApp("his");
-      $("dcb-title").textContent = "已凭铁证死守反锁门锁 · 门外传来三声礼貌轻敲后归于死寂";
+      $("dcb-title").textContent = "已凭核实证据守住反锁门锁 · 门外传来三声不紧不慢的轻敲后彻底归于静寂";
       const safeOrder = (S.orderChoice !== "wet_o2" && S.orderChoice !== "routine_sign");
       $("dcb-sub").textContent = safeOrder
         ? (S.valveClosed
